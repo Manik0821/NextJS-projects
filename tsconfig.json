@@ -1,6 +1,6 @@
 {
   "compilerOptions": {
-    "target": "es5",
+    "target": "ES2017",
     "lib": [
       "dom",
       "dom.iterable",
@@ -15,6 +15,8 @@
     "moduleResolution": "bundler",
     "resolveJsonModule": true,
     "isolatedModules": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
     "jsx": "react-jsx",
     "incremental": true,
     "plugins": [
@@ -25,13 +27,13 @@
     "baseUrl": ".",
     "paths": {
       "@/*": [
-        "./src/*" //  CORRECT: Maps the @ prefix directly inside your src folder
+        "./src/*"
       ]
     }
   },
   "include": [
     "next-env.d.ts",
-    "global.d.ts", //  Ensures TypeScript recognizes global module configurations
+    "global.d.ts",
     "**/*.ts",
     "**/*.tsx",
     ".next/types/**/*.ts",

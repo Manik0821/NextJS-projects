@@ -1,4 +1,4 @@
-import { getCachedPrompt } from "../ai-transcript/prompts";
+import { getCachedPrompt } from "./prompts";
 
 import {
   executeSchedulerAction,

@@ -1,12 +1,8 @@
-import { MODELS } from "@/models/models";
-import type OpenAI from "openai";
-
-import type {
-  SchedulerAIRequest,
-  SchedulerIntentResult,
-} from "./types";
+import type { SchedulerIntentResult } from "./types";
+import { SCHEDULER_MODEL } from "./config";
 
 export type { SchedulerAIRequest, SchedulerIntentResult } from "./types";
+export { SCHEDULER_MODEL } from "./config";
 
 export function formatDate(date: Date) {
   const year = date.getFullYear();
@@ -89,6 +85,43 @@ export function normalizeParsedDates(
   selectedDate: string,
   currentDate: string
 ) {
+  const p = parsed as any;
+
+  // Normalize intent variants returned by different models
+  const intentStr = String(p.intent ?? "").toLowerCase();
+  if (
+    intentStr.includes("create") ||
+    intentStr.includes("schedule") ||
+    intentStr === "create_meeting" ||
+    intentStr === "create_event"
+  ) {
+    p.intent = "create";
+  }
+
+  // Map task_details (model output) to task (expected field)
+  if (!p.task && p.task_details) {
+    p.task = p.task_details;
+  }
+
+  // Normalize snake_case field names from model output to camelCase
+  if (p.task) {
+    if (p.task.start_time && !p.task.startTime) {
+      p.task.startTime = p.task.start_time;
+    }
+    if (p.task.end_time && !p.task.endTime) {
+      p.task.endTime = p.task.end_time;
+    }
+
+    // Derive title from meeting_type or other available fields
+    if (!p.task.title) {
+      p.task.title =
+        p.task.meeting_type ??
+        p.task.meeting_name ??
+        p.task.event_type ??
+        "Untitled Task";
+    }
+  }
+
   const hasExplicitDate =
     userMentionedExplicitDate(message);
 
@@ -385,16 +418,47 @@ export async function getSchedulerIntent(
 ): Promise<SchedulerIntentResult> {
   console.log("[Scheduler Intent] Loading prompt...");
 
-  const prompt = await promptLoader(
-    "Next-JS/Scheduler/scheduler_intent_extractor"
-  );
+  let prompt: any;
+  try {
+    console.log("[Scheduler Intent] Calling promptLoader...");
+    const promptStart = Date.now();
+    // Use the correct prompt name with label "latest" as per Langfuse config
+    prompt = await Promise.race([
+      promptLoader("Next-JS/Scheduler/scheduler_intent_extractor_v2"),
+      new Promise((_, reject) => setTimeout(() => reject(new Error("Prompt load timeout")), 5000))
+    ]);
+    console.log("[Scheduler Intent] Prompt loaded from Langfuse in", Date.now() - promptStart, "ms, type:", typeof prompt);
+    console.log("[Scheduler Intent] Prompt keys:", prompt ? Object.keys(prompt) : 'null');
+    console.log("[Scheduler Intent] Prompt compile function:", typeof prompt?.compile);
+    console.log("[Scheduler Intent] Prompt object:", JSON.stringify(prompt).substring(0, 500));
+  } catch (error) {
+    console.warn("[Scheduler Intent] Failed to load prompt from Langfuse, using fallback:", error);
+    // Fallback prompt
+    prompt = {
+      compile: (vars: any) => `You are a scheduler AI. Extract intent from user message.
+Current date: ${vars.currentDate}
+Selected date: ${vars.selectedDate}
+
+User message: {{userMessage}}
+
+Return JSON with intent and task details.`
+    };
+  }
 
   const compiledPrompt = prompt.compile({
     selectedDate,
     currentDate,
   });
 
-  console.log("[Scheduler Intent] Prompt loaded");
+  // Langfuse chat prompts compile to an array of messages; extract the system content
+  const systemContent =
+    Array.isArray(compiledPrompt) && compiledPrompt.length > 0
+      ? compiledPrompt[0]?.content ?? ""
+      : typeof compiledPrompt === "string"
+        ? compiledPrompt
+        : "";
+
+  console.log("[Scheduler Intent] Prompt compiled, length:", compiledPrompt.length);
   console.log("[Scheduler Intent] Calling NVIDIA model...");
 
   let generation: any = null;
@@ -402,7 +466,7 @@ export async function getSchedulerIntent(
   try {
     generation = trace?.generation({
       name: "scheduler-intent-extraction",
-      model: "meta/llama-3.1-8b-instruct",
+      model: "mistralai/mistral-large-4-1t-a52b",
       input: {
         userMessage,
         selectedDate,
@@ -418,16 +482,21 @@ export async function getSchedulerIntent(
   }
 
   try {
+    console.log("[Scheduler Intent] About to call OpenAI...");
+    console.log("[Scheduler Intent] Model:", SCHEDULER_MODEL);
+    console.log("[Scheduler Intent] Prompt length:", compiledPrompt.length);
+    console.log("[Scheduler Intent] User message:", userMessage);
+    
     const completion =
       await openaiClient.chat.completions.create(
         {
-          model: "meta/llama-3.1-8b-instruct",
+          model: SCHEDULER_MODEL,
           temperature: 0,
-          max_tokens: 350,
+          max_tokens: 4000,
           messages: [
             {
               role: "system",
-              content: compiledPrompt,
+              content: systemContent,
             },
             {
               role: "user",
@@ -436,13 +505,18 @@ export async function getSchedulerIntent(
           ],
         },
         {
-          timeout: 20_000,
+          timeout: 120_000,
           maxRetries: 0,
         }
       );
+    
+    console.log("[Scheduler Intent] OpenAI call completed, got response");
+    console.log("[Scheduler Intent] Response:", JSON.stringify(completion));
 
     const raw =
-      completion.choices?.[0]?.message?.content ?? "";
+      completion.choices?.[0]?.message?.content ??
+      completion.choices?.[0]?.message?.reasoning_content ??
+      "";
 
     console.log("[Scheduler Intent] NVIDIA response:");
     console.log(raw);
@@ -500,7 +574,7 @@ export async function getSchedulerIntent(
   }
 }
 
-function getFallbackSchedulerIntent(
+export function getFallbackSchedulerIntent(
   message: string,
   selectedDate: string
 ): SchedulerIntentResult {
@@ -819,3 +893,13 @@ function addYears(dateKey: string, years: number) {
 
   return formatDate(date);
 }
+
+// Re-export for route.ts
+export { BASE_URL } from "./config";
+export { openai as openaiClient } from "./config";
+export {
+  createActionGeneration,
+  endGeneration,
+  updateTrace,
+  safeFlushLangfuse,
+} from "./observability";

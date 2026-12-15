@@ -1,4 +1,4 @@
-import { langfuse } from "../ai-transcript/langfuse";
+import { langfuse } from "@/lib/observability/langfuse";
 import { MODELS } from "@/models/models";
 
 interface CreateTraceOptions {

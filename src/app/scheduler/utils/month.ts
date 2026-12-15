@@ -13,12 +13,6 @@ export function getMonthMatrix(
     const startOffset =
       firstDay.getDay();
   
-    const daysInMonth = new Date(
-      year,
-      month + 1,
-      0
-    ).getDate();
-  
     const matrix: Date[][] = [];
   
     let current = new Date(

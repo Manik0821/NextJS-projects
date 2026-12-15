@@ -327,3 +327,49 @@
         opacity: 0.93;
     }
 }
+
+/* Streaming Status Styles */
+.stream-status {
+    margin-top: 0.75rem;
+    padding: 0.75rem;
+    border-radius: 0.5rem;
+    background-color: #eff6ff;
+    border: 1px solid #bfdbfe;
+    animation: slideDown 0.2s ease-out;
+}
+
+.stream-stage {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #1e40af;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 0.25rem;
+}
+
+.stream-message {
+    font-size: 0.875rem;
+    color: #1e3a8a;
+}
+
+.stream-data {
+    margin-top: 0.5rem;
+    font-size: 0.7rem;
+    color: #3b82f6;
+    font-family: monospace;
+    background: #dbeafe;
+    padding: 0.5rem;
+    border-radius: 0.375rem;
+    overflow-x: auto;
+}
+
+@keyframes slideDown {
+    from {
+        opacity: 0;
+        transform: translateY(-10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}

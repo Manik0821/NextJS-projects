@@ -178,6 +178,39 @@ function expandTasks(
   });
 }
 
+/**
+ * Builds a MongoDB query to fetch tasks that could potentially
+ * have occurrences within the given date range.
+ * This includes:
+ * 1. Non-recurring tasks with dateKey in range
+ * 2. Recurring tasks where the series starts before or at rangeEnd
+ *    and (until is empty or until >= rangeStart)
+ */
+function buildTaskQuery(startDate: string, endDate: string) {
+  const rangeStart = startDate;
+  const rangeEnd = endDate;
+
+  return {
+    $or: [
+      // Non-recurring tasks within range
+      {
+        "repeat.enabled": { $ne: true },
+        dateKey: { $gte: rangeStart, $lte: rangeEnd },
+      },
+      // Recurring tasks that could have occurrences in range
+      {
+        "repeat.enabled": true,
+        dateKey: { $lte: rangeEnd }, // Series starts before or at range end
+        $or: [
+          { "repeat.until": { $exists: false } },
+          { "repeat.until": "" },
+          { "repeat.until": { $gte: rangeStart } }, // Until is after or at range start
+        ],
+      },
+    ],
+  };
+}
+
 export async function GET(req: NextRequest) {
   try {
     await connectDB();
@@ -195,8 +228,11 @@ export async function GET(req: NextRequest) {
     const rangeEnd =
       endDate ?? rangeStart;
 
-      const tasks = await Task.collection
-      .find({})
+    // Build optimized query to fetch only relevant tasks
+    const query = buildTaskQuery(rangeStart, rangeEnd);
+
+    const tasks = await Task.collection
+      .find(query)
       .toArray();
 
     const data = expandTasks(
@@ -204,32 +240,6 @@ export async function GET(req: NextRequest) {
       rangeStart,
       rangeEnd
     );
-//     console.log("========== TASKS GET DEBUG ==========");
-// console.log("range:", rangeStart, rangeEnd);
-
-// console.log(
-//   "raw tasks:",
-//   tasks.map((task: any) => ({
-//     id: String(task._id),
-//     title: task.title,
-//     dateKey: task.dateKey,
-//     repeat: task.repeat,
-//     excludedDates: task.excludedDates,
-//   }))
-// );
-
-// console.log(
-//   "expanded tasks:",
-//   data.map((task: any) => ({
-//     id: task.id,
-//     originalTaskId: task.originalTaskId,
-//     title: task.title,
-//     dateKey: task.dateKey,
-//     excludedDates: task.excludedDates,
-//   }))
-// );
-
-// console.log("=====================================");
 
     return NextResponse.json({
       success: true,

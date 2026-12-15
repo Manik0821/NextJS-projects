@@ -68,6 +68,13 @@ html, body {
         font-size: 1.35rem; /* Scale font down smoothly to avoid long-title overflows */
       }
     }
+
+    .page-subheading,
+    .page-subtitle {
+      margin: 0.4rem 0 0;
+      color: #64748b;
+      text-align: center;
+    }
   }
 
   /* 2. Content Section Hierarchy (Children Node Container) */

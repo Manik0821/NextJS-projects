@@ -2,7 +2,7 @@ import OpenAI from "openai";
 
 export const SCHEDULER_MODEL =
   process.env.NVIDIA_SCHEDULER_MODEL ??
-  "meta/llama-3.1-8b-instruct";
+  "mistralai/mistral-large-4-1t-a52b";
 
 export const BASE_URL =
   process.env.NEXT_PUBLIC_BASE_URL ??
