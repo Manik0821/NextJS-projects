@@ -2,8 +2,8 @@
 "use client";
 
 import { useScheduler } from "../../../provider";
-import { Task } from "../../../types/task";
-import { formatKey, getMonthMatrix } from "../../../utils/month";
+import { Task } from "@/lib/scheduler/types/task";
+import { formatKey, getMonthMatrix } from "@/lib/scheduler/utils/month";
 
 function parseHour(timeStr: string): number {
   if (!timeStr) return 0;

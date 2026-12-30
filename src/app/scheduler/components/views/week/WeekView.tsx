@@ -2,8 +2,8 @@
 
 import { useEffect, useMemo, useRef } from "react";
 
-import { Task } from "../../../types/task";
-import { getWeekDates } from "../../../utils/week";
+import { Task } from "@/lib/scheduler/types/task";
+import { getWeekDates } from "@/lib/scheduler/utils/week";
 import { useScheduler } from "../../../provider";
 import { formatLocalDate, getHourLabel, getWeekViewEvents } from "./weekView.helpers";
 import WeekViewEvent from "./WeekViewEvent";

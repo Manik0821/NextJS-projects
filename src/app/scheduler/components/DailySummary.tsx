@@ -1,9 +1,9 @@
 "use client";
 
 import { useMemo } from "react";
-import { Task } from "../types/task";
-import { generateDailySummary, getDailySummaryText } from "../utils/conflicts";
-import { formatDate } from "../utils/date";
+import { Task } from "@/lib/scheduler/types/task";
+import { generateDailySummary, getDailySummaryText } from "@/lib/scheduler/utils/conflicts";
+import { formatDate } from "@/lib/scheduler/utils/date";
 import styles from "./DailySummary.module.css";
 
 interface DailySummaryProps {

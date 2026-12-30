@@ -1,7 +1,7 @@
 "use client";
 
 import { useScheduler } from "../../../provider";
-import { CalendarEvent } from "../../../types/task";
+import { CalendarEvent } from "@/lib/scheduler/types/task";
 import { getEventCardVariant } from "./weekView.helpers";
 import styles from "./weekView.module.css";
 

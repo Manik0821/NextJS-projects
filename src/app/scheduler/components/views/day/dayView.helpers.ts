@@ -1,4 +1,4 @@
-import { Task } from "../../../types/task";
+import { Task } from "@/lib/scheduler/types/task";
 
 export function getTaskDateKey(task: Task) {
   return task.dateKey ?? task.date.substring(0, 10);

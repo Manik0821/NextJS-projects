@@ -2,11 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { Task } from "../../../types/task";
-import { buildCalendarEvents } from "../../../utils/taskLayout";
-import { formatDate } from "../../../utils/date";
+import { Task } from "@/lib/scheduler/types/task";
+import { buildCalendarEvents } from "@/lib/scheduler/utils/taskLayout";
+import { formatDate } from "@/lib/scheduler/utils/date";
 import { getTaskDateKey } from "./dayView.helpers";
-import DayViewEvent from "./DayViewEvent";
+import DayViewEvent from "../../DayViewEvent";
 import DailySummary from "../../DailySummary";
 import styles from "./dayView.module.css";
 

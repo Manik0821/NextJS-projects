@@ -4,11 +4,11 @@
 import { useMemo, useState } from "react";
 
 import SchedulerHeader from "./SchedulerHeader";
-import AddTaskDialog from "./task/AddTaskDialog";
-import TaskDetailsDrawer from "./task/TaskDetailsDrawer";
-import DayView from "./views/day/DayView";
-import WeekView from "./views/week/WeekView";
-import MonthView from "./views/month/MonthView";
+import AddTaskDialog from "./AddTaskDialog";
+import TaskDetailsDrawer from "./TaskDetailsDrawer";
+import DayView from "./DayView";
+import WeekView from "./WeekView";
+import MonthView from "./MonthView";
 
 import { SchedulerProvider } from "../provider";
 import { useTasks } from "../hooks/useTasks";
@@ -16,14 +16,14 @@ import { useTasks } from "../hooks/useTasks";
 import {
     getWeekStart,
     getWeekEnd,
-} from "../utils/week";
+} from "@/lib/scheduler/utils/week";
 
 import {
     getMonthStart,
     getMonthEnd,
-} from "../utils/month";
+} from "@/lib/scheduler/utils/month";
 
-import { formatDate } from "../utils/date";
+import { formatDate } from "@/lib/scheduler/utils/date";
 import AISchedulerButton from "./AISchedulerButton";
 
 export default function Scheduler() {

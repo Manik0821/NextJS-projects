@@ -1,5 +1,5 @@
-import { Task } from "../../../types/task";
-import { buildCalendarEvents } from "../../../utils/taskLayout";
+import { Task } from "@/lib/scheduler/types/task";
+import { buildCalendarEvents } from "@/lib/scheduler/utils/taskLayout";
 
 export function formatLocalDate(value: Date | string) {
   if (typeof value === "string") {

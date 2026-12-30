@@ -8,7 +8,7 @@ import {
   useState,
 } from "react";
 
-import { Task } from "../types/task";
+import { Task } from "@/lib/scheduler/types/task";
 
 export type SchedulerView =
   | "day"
