@@ -10,6 +10,19 @@ import DayViewEvent from "./DayViewEvent";
 import DailySummary from "./DailySummary";
 import styles from "./dayView.module.css";
 
+const WEEKDAYS_LONG = [
+  "Sunday", "Monday", "Tuesday", "Wednesday",
+  "Thursday", "Friday", "Saturday",
+];
+const MONTHS_LONG = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
+
+function formatDayHeader(date: Date): string {
+  return `${WEEKDAYS_LONG[date.getDay()]}, ${MONTHS_LONG[date.getMonth()]} ${date.getDate()}`;
+}
+
 interface DayViewProps {
   date: Date;
   tasks: Task[];
@@ -59,11 +72,7 @@ export default function DayView({
     <div className={styles.dayViewWrapper}>
       <div className={styles.dayViewHeader}>
         <h2 className={styles.dayViewTitle}>
-          {date.toLocaleDateString(undefined, { 
-            weekday: "long", 
-            month: "long", 
-            day: "numeric" 
-          })}
+          {formatDayHeader(date)}
         </h2>
         <button
           className={`${styles.summaryToggle} ${showSummary ? styles.active : ""}`}

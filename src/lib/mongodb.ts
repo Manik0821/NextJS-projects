@@ -7,10 +7,6 @@ if (!uri) {
   throw new Error("MONGODB_URI is missing from .env.local");
 }
 
-if (!dbName) {
-  throw new Error("MONGODB_DB is missing from .env.local");
-}
-
 interface MongooseCache {
   connection: typeof mongoose | null;
   promise: Promise<typeof mongoose> | null;
@@ -34,7 +30,7 @@ export async function connectToDatabase() {
 
   if (!cache.promise && uri) {
     cache.promise = mongoose.connect(uri, {
-      dbName,
+      ...(dbName ? { dbName } : {}),
       bufferCommands: false,
     });
   }

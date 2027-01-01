@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { chatAI, AI_DEFAULTS } from "@/services/ai";
 import { langfuse } from "../ai-transcript/langfuse";
+import { langfusePromptClient } from "@/lib/observability/langfuse";
+import { formatResponse } from "@/services/formatting";
 
 const fallbackSystemPrompt = `
 You are a concise AI assistant.
@@ -9,10 +11,12 @@ Rules:
 - Ignore raw JavaScript object syntax.
 - If objects appear in the prompt, extract useful information only.
 - Never mention "[object Object]".
-- Answer naturally.
-- Keep responses brief and readable.
+- Answer using bullet points only - no long paragraphs.
+- Keep each bullet point brief and readable.
 - Do not say things like given incomplete info or analysis of.
 - Give answer from whatever you have got.
+- Format weather data as bullet points with day, high/low temperature, and rain status.
+- Format movie data as bullet points with title, year, rating, and overview.
 `;
 
 const pendingRequests = new Map<string, Promise<string>>();
@@ -21,8 +25,15 @@ async function resolveSystemPrompt(
   promptName: string,
   variables: Record<string, any> = {}
 ) {
+  if (!langfusePromptClient) {
+    console.error("Langfuse prompt client is not initialized.");
+    return fallbackSystemPrompt;
+  }
+
   try {
-    const langfusePrompt = await langfuse.getPrompt(promptName);
+    const langfusePrompt = await langfusePromptClient.prompt.get(promptName, {
+      label: "production",
+    });
 
     if (!langfusePrompt) {
       console.error("Prompt not found:", promptName);
@@ -55,7 +66,7 @@ export async function POST(request: NextRequest) {
       systemPrompt,
       variables = {},
       temperature = 0.3,
-      maxTokens = 180,
+      maxTokens = 2048,
     } = body;
 
     if (!systemPrompt) {
@@ -73,6 +84,16 @@ export async function POST(request: NextRequest) {
       systemPrompt,
       variables
     );
+
+    // Always enforce bullet point formatting regardless of Langfuse prompt content
+    const bulletPointSystemPrompt = resolvedSystemPrompt + `
+
+IMPORTANT: Format your response using bullet points only. Do not write long paragraphs.
+- Use bullet points for each key point
+- Keep each bullet point brief and readable
+- For weather data: format as "- Day: High X°C, Low Y°C (rain status)"
+- For movie data: format as "- Title (Year): Rating, brief overview"
+- Do not write continuous paragraphs`;
 
     const cacheKey = JSON.stringify({
       systemPrompt,
@@ -92,7 +113,7 @@ export async function POST(request: NextRequest) {
     const promise = (async () => {
       try {
         const result = await chatAI(
-          resolvedSystemPrompt,
+          bulletPointSystemPrompt,
           "Generate the requested summary.",
           {
             model: AI_DEFAULTS.model,
@@ -114,12 +135,20 @@ export async function POST(request: NextRequest) {
     try {
       const text = await promise;
 
+      // Format the AI response using the formatting service
+      const formatted = formatResponse(text);
+
       return NextResponse.json({
-        text,
+        text: formatted.rawText,
+        formatted: formatted.blocks,
+        hasBullets: formatted.hasBullets,
+        hasHeadings: formatted.hasHeadings,
+        hasBold: formatted.hasBold,
+        wordCount: formatted.wordCount,
       });
     } finally {
       pendingRequests.delete(cacheKey);
-      await langfuse.flushAsync();
+      await langfuse?.flushAsync();
     }
   } catch (error: any) {
     console.error("AI Generate Error:", error);

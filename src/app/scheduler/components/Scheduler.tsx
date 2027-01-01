@@ -1,7 +1,7 @@
 // src/app/scheduler/components/Scheduler.tsx
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 
 import SchedulerHeader from "./SchedulerHeader";
 import AddTaskDialog from "./AddTaskDialog";
@@ -27,8 +27,16 @@ import { formatDate } from "@/lib/scheduler/utils/date";
 import AISchedulerButton from "./AISchedulerButton";
 
 export default function Scheduler() {
+    // Initialize date as null to avoid SSR/client hydration mismatch.
+    // The client date is set after mount via useEffect.
+    const [isClient, setIsClient] = useState(false);
     const [selectedDate, setSelectedDate] =
-        useState(new Date());
+        useState<Date | null>(null);
+
+    useEffect(() => {
+        setIsClient(true);
+        setSelectedDate(new Date());
+    }, []);
 
     const [view, setView] = useState<
         "day" | "week" | "month"
@@ -37,24 +45,30 @@ export default function Scheduler() {
     const [isAddOpen, setIsAddOpen] =
         useState(false);
 
+    if (!selectedDate || !isClient) {
+        return null;
+    }
+
+    const currentDate = selectedDate;
+
     const weekStart = useMemo(
-        () => getWeekStart(selectedDate),
-        [selectedDate]
+        () => getWeekStart(currentDate),
+        [currentDate]
     );
 
     const weekEnd = useMemo(
-        () => getWeekEnd(selectedDate),
-        [selectedDate]
+        () => getWeekEnd(currentDate),
+        [currentDate]
     );
 
     const monthStart = useMemo(
-        () => getMonthStart(selectedDate),
-        [selectedDate]
+        () => getMonthStart(currentDate),
+        [currentDate]
     );
 
     const monthEnd = useMemo(
-        () => getMonthEnd(selectedDate),
-        [selectedDate]
+        () => getMonthEnd(currentDate),
+        [currentDate]
     );
 
     const startDate =
@@ -62,14 +76,14 @@ export default function Scheduler() {
             ? formatDate(monthStart)
             : view === "week"
                 ? formatDate(weekStart)
-                : formatDate(selectedDate);
+                : formatDate(currentDate);
 
     const endDate =
         view === "month"
             ? formatDate(monthEnd)
             : view === "week"
                 ? formatDate(weekEnd)
-                : formatDate(selectedDate);
+                : formatDate(currentDate);
 
     const {
         tasks,
@@ -97,11 +111,12 @@ export default function Scheduler() {
             <div className="flex h-screen flex-col bg-gray-50">
 
                 <SchedulerHeader
-                    selectedDate={selectedDate}
+                    selectedDate={currentDate}
                     view={view}
                     onViewChange={setView}
                     onPreviousDay={() =>
                         setSelectedDate((prev) => {
+                            if (!prev) return new Date();
                             const next = new Date(prev);
 
                             if (view === "day") {
@@ -121,6 +136,7 @@ export default function Scheduler() {
                     }
                     onNextDay={() =>
                         setSelectedDate((prev) => {
+                            if (!prev) return new Date();
                             const next = new Date(prev);
 
                             if (view === "day") {
@@ -146,21 +162,21 @@ export default function Scheduler() {
 
                     {view === "day" && (
                         <DayView
-                            date={selectedDate}
+                            date={currentDate}
                             tasks={tasks}
                         />
                     )}
 
                     {view === "week" && (
                         <WeekView
-                            date={selectedDate}
+                            date={currentDate}
                             tasks={tasks}
                         />
                     )}
 
                     {view === "month" && (
                         <MonthView
-                            date={selectedDate}
+                            date={currentDate}
                             tasks={tasks}
                         />
                     )}
@@ -169,7 +185,7 @@ export default function Scheduler() {
 
                 <AddTaskDialog
                     open={isAddOpen}
-                    selectedDate={selectedDate}
+                    selectedDate={currentDate}
                     onClose={() => setIsAddOpen(false)}
                     onCreateTask={async (task) => {
                         await createTask(task);
@@ -179,7 +195,7 @@ export default function Scheduler() {
 
                 <TaskDetailsDrawer />
                 <AISchedulerButton
-                    selectedDate={selectedDate}
+                    selectedDate={currentDate}
                     onDone={refreshTasks}
                 />
 

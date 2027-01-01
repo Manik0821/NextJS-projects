@@ -1,4 +1,4 @@
-import { langfuse } from "@/lib/observability/langfuse";
+import { langfusePromptClient } from "@/lib/observability/langfuse";
 
 const promptCache = new Map<string, any>();
 
@@ -9,7 +9,11 @@ export async function getCachedPrompt(name: string) {
     return cached;
   }
 
-  const prompt = await langfuse.getPrompt(name, undefined, {
+  if (!langfusePromptClient) {
+    throw new Error("Langfuse prompt client is not initialized");
+  }
+
+  const prompt = await langfusePromptClient.prompt.get(name, {
     label: "latest",
   });
 

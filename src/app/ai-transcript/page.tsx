@@ -1,10 +1,12 @@
 'use client';
 import { useState, useRef, useEffect, KeyboardEvent } from 'react';
+import { FormattedResponse } from '@/services/formatting';
 import './page.css';
 
 type ChatMessage = {
     sender: 'user' | 'ai';
     message: string;
+    blocks?: any[];
     id: number;
 };
 
@@ -65,6 +67,7 @@ const AiTranscript = () => {
             const aiMessage: ChatMessage = {
                 sender: 'ai',
                 message: data.response,
+                blocks: data.formatted,
                 id: Date.now() + 1,
             };
             setChat((prev) => [...prev, aiMessage]);
@@ -83,6 +86,29 @@ const AiTranscript = () => {
         }
     };
 
+    const renderMessage = (msg: ChatMessage) => {
+        if (msg.sender === 'user') {
+            return (
+                <div className="message-bubble">
+                    {msg.message}
+                </div>
+            );
+        }
+
+        // AI messages: render formatted blocks (bullets, bold, headings, etc.)
+        if (msg.blocks && msg.blocks.length > 0) {
+            return (
+                <FormattedResponse text={msg.message} blocks={msg.blocks} />
+            );
+        }
+
+        return (
+            <div className="message-bubble">
+                {msg.message}
+            </div>
+        );
+    };
+
     return (
         <div className='ai-transcript-wrapper'>
             {/* Added Chat Header */}
@@ -97,9 +123,7 @@ const AiTranscript = () => {
                 <div className="chat-window" ref={chatWindowRef}>
                     {chat.map((msg) => (
                         <div key={msg.id} className={`message-row ${msg.sender}`}>
-                            <div className="message-bubble">
-                                {msg.message}
-                            </div>
+                            {renderMessage(msg)}
                         </div>
                     ))}
                     {loading && (

@@ -7,7 +7,7 @@ import { langfuse } from "@/lib/observability/langfuse";
  * These are used when no override is provided by the caller.
  */
 export const AI_DEFAULTS = {
-  model: MODELS.LLAMA_8B,
+  model: MODELS.NEMOTRON_LIGHTNING,
   temperature: 0.3,
   maxTokens: 1024,
   effort: "medium" as const,
@@ -106,7 +106,7 @@ export async function callAI(params: AIRequestParams): Promise<AIResponse> {
   let trace: any = null;
   let generation: any = null;
 
-  if (traceName) {
+  if (traceName && langfuse) {
     try {
       trace = langfuse.trace({
         name: traceName,

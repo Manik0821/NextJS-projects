@@ -17,12 +17,19 @@ interface SchedulerGeneration {
 export function createSchedulerTrace({
   requestId,
 }: CreateTraceOptions): SchedulerTrace | null {
+  if (!langfuse) {
+    console.warn(
+      `[AI Scheduler][${requestId}] Langfuse client is not initialized; skipping trace creation.`
+    );
+    return null;
+  }
+
   try {
     return langfuse.trace({
       name: "ai-scheduler-endpoint",
       metadata: {
         requestId,
-        model: MODELS.LLAMA_70B,
+        model: MODELS.NEMOTRON_LIGHTNING,
         environment: process.env.NODE_ENV,
       },
     });
@@ -94,6 +101,10 @@ export function endGeneration(
 export async function safeFlushLangfuse(
   requestId: string
 ) {
+  if (!langfuse) {
+    return;
+  }
+
   try {
     await Promise.race([
       langfuse.flushAsync(),

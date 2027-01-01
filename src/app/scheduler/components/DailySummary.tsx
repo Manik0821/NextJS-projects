@@ -6,6 +6,19 @@ import { generateDailySummary, getDailySummaryText } from "@/lib/scheduler/utils
 import { formatDate } from "@/lib/scheduler/utils/date";
 import styles from "./DailySummary.module.css";
 
+const WEEKDAYS_LONG = [
+  "Sunday", "Monday", "Tuesday", "Wednesday",
+  "Thursday", "Friday", "Saturday",
+];
+const MONTHS_LONG = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
+
+function formatDailySummaryDate(date: Date): string {
+  return `${WEEKDAYS_LONG[date.getDay()]}, ${MONTHS_LONG[date.getMonth()]} ${date.getDate()}`;
+}
+
 interface DailySummaryProps {
   date: Date;
   tasks: Task[];
@@ -44,11 +57,7 @@ export default function DailySummary({
     <div className={styles.container}>
       <div className={styles.header}>
         <h3 className={styles.title}>Daily Summary</h3>
-        <span className={styles.date}>{date.toLocaleDateString(undefined, { 
-          weekday: "long", 
-          month: "long", 
-          day: "numeric" 
-        })}</span>
+        <span className={styles.date}>{formatDailySummaryDate(date)}</span>
       </div>
 
       <div className={styles.statsGrid}>

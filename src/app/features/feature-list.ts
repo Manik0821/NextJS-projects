@@ -50,12 +50,6 @@ export const features: AppItem[] = [
     display: true /* Turn to false to instantly hide this specific card */
   },
   {
-    title: "🎠 Carousel",
-    path: "/carousel",
-    description: "Try out the available image and content carousels.",
-    display: false /* Turn to false to instantly hide this specific card */
-  },
-  {
     title: "📅 Scheduler",
     path: "/scheduler",
     description: "Plan your timeline, organize tasks, and manage upcoming events.",

@@ -9,6 +9,8 @@ import {
   Check,
 } from "lucide-react";
 
+import { FormattedResponse } from "@/services/formatting";
+
 interface AISummaryProps {
   prompt: string;
   variables?: Record<string, any>;
@@ -199,9 +201,9 @@ export default function AISummary({
             <p>{summary}</p>
           </div>
         ) : (
-          <p className="ai-summary-content text-sm text-slate-600 md:text-base md:leading-8">
-            {summary}
-          </p>
+          <div className="ai-summary-content text-sm text-slate-600 md:text-base md:leading-8">
+            <FormattedResponse text={summary} />
+          </div>
         )}
       </div>
     </section>

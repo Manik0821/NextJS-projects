@@ -6,20 +6,20 @@ import { getCachedPrompt } from "./prompts";
 
 export async function POST(request: Request) {
     // Start an overall Langfuse Trace for this HTTP Request
-    const trace = langfuse.trace({
+    const trace = langfuse ? langfuse.trace({
     name: "ai-transcript-endpoint",
     metadata: {
       model: AI_DEFAULTS.model,
       environment: process.env.NODE_ENV,
     },
-  });
+  }) : null;
   
     try {
       const body = await request.json();
       const { history } = body;
   
       if (!history || !Array.isArray(history)) {
-        trace.update({ output: { error: "Missing payload history" } });
+        trace?.update({ output: { error: "Missing payload history" } });
         return NextResponse.json(
           { error: "Chat conversation history payload is required" },
           { status: 400 }
@@ -27,7 +27,7 @@ export async function POST(request: Request) {
       }
   
       // Log tracking metadata on your trace
-      trace.update({
+      trace?.update({
         input: { historyLength: history.length },
       });
   
@@ -72,7 +72,7 @@ export async function POST(request: Request) {
             const historical = await historicalRes.json();
   
             // Fetch context builder formatting wrapper from Langfuse
-            const contextPrompt = await langfuse.getPrompt("weather_context_wrapper");
+            const contextPrompt = await getCachedPrompt("weather_context_wrapper");
             const weatherContext = contextPrompt.compile({
               city: city,
               temp: current.current?.temperature_2m ?? "N/A",
@@ -99,25 +99,25 @@ export async function POST(request: Request) {
         messages: fullMessages,
         model: AI_DEFAULTS.model,
         temperature: 0.3,
-        maxTokens: 1024,
+        maxTokens: 2048,
         traceName: "ai-transcript-endpoint",
         generationName: "final-response-generation",
       });
 
-      trace.update({ output: result.text });
+      trace?.update({ output: result.text });
       
       // Explicitly flush network buffers for serverless deployment runtimes
-      await langfuse.flushAsync();
+      await langfuse?.flushAsync();
   
       return NextResponse.json({ response: result.text }, { status: 200 });
   
     } catch (error: any) {
       console.error("NVIDIA API Error Detail:", error);
       
-      trace.update({
+      trace?.update({
         output: { errorMessage: error.message }
       });
-      await langfuse.flushAsync();
+      await langfuse?.flushAsync();
   
       return NextResponse.json(
         {

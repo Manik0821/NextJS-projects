@@ -28,6 +28,30 @@
     "paths": {
       "@/*": [
         "./src/*"
+      ],
+      "@weather/*": [
+        "./apps/weather/*"
+      ],
+      "@movie/*": [
+        "./apps/movie/*"
+      ],
+      "@form-studio/*": [
+        "./apps/form-studio/*"
+      ],
+      "@game/*": [
+        "./apps/game/*"
+      ],
+      "@poll/*": [
+        "./apps/poll/*"
+      ],
+      "@ai-chatbot/*": [
+        "./apps/ai-chatbot/*"
+      ],
+      "@scheduler/*": [
+        "./apps/scheduler/*"
+      ],
+      "@shared/*": [
+        "./apps/shared/*"
       ]
     }
   },

@@ -5,23 +5,24 @@ import { callAI, AI_DEFAULTS } from "@/services/ai";
 import { getWeatherIntent } from "./weather-intent";
 import { langfuse } from "./langfuse";
 import { getCachedPrompt } from "./prompts";
+import { formatResponse } from "@/services/formatting";
 
 export async function POST(request: Request) {
   // Start an overall Langfuse Trace for this HTTP Request
-  const trace = langfuse.trace({
+  const trace = langfuse ? langfuse.trace({
     name: "ai-transcript-endpoint",
     metadata: {
       model: AI_DEFAULTS.model,
       environment: process.env.NODE_ENV,
     }
-  });
+  }) : null;
 
   try {
     const body = await request.json();
     const { history } = body;
 
     if (!history || !Array.isArray(history)) {
-      trace.update({ output: { error: "Missing payload history" } });
+      trace?.update({ output: { error: "Missing payload history" } });
       return NextResponse.json(
         { error: "Chat conversation history payload is required" },
         { status: 400 }
@@ -29,7 +30,7 @@ export async function POST(request: Request) {
     }
 
     // Log tracking metadata on your trace
-    trace.update({
+    trace?.update({
       input: { historyLength: history.length },
     });
 
@@ -96,19 +97,29 @@ export async function POST(request: Request) {
       messages: fullMessages,
       model: AI_DEFAULTS.model,
       temperature: 0.3,
-      maxTokens: 1024,
+      maxTokens: 2048,
       traceName: "ai-transcript-endpoint",
       generationName: "final-response-generation",
     });
 
-    trace.update({ output: result.text });
+    trace?.update({ output: result.text });
 
-    return NextResponse.json({ response: result.text }, { status: 200 });
+    // Format the AI response using the formatting service
+    const formatted = formatResponse(result.text);
+
+    return NextResponse.json({
+      response: formatted.rawText,
+      formatted: formatted.blocks,
+      hasBullets: formatted.hasBullets,
+      hasHeadings: formatted.hasHeadings,
+      hasBold: formatted.hasBold,
+      wordCount: formatted.wordCount,
+    }, { status: 200 });
 
   } catch (error: any) {
     console.error("NVIDIA API Error Detail:", error);
 
-    trace.update({
+    trace?.update({
       output: { errorMessage: error.message }
     });
     
@@ -121,6 +132,6 @@ export async function POST(request: Request) {
     );
   }
   finally {
-    await langfuse.flushAsync();
+    await langfuse?.flushAsync();
   }
 }

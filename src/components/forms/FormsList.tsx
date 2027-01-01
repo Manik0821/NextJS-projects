@@ -1,66 +1,22 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { requestJson } from "@/lib/client-api";
-import { FormRecord } from "@/types/form";
+import { useFormsList } from "./hooks/useFormsList";
 
 interface FormsListProps {
   initialUsername: string;
 }
 
 export default function FormsList({ initialUsername }: FormsListProps) {
-  const [username, setUsername] = useState(() => initialUsername || localStorage.getItem("form-studio-username") || "");
-  const [forms, setForms] = useState<FormRecord[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-
-  const fetchForms = async (value: string) => {
-    const normalized = value.trim();
-    if (!normalized) return;
-
-    setLoading(true);
-    setError("");
-
-    try {
-      localStorage.setItem("form-studio-username", normalized);
-      setForms(
-        await requestJson<FormRecord[]>(
-          `/api/forms?createdBy=${encodeURIComponent(normalized)}`
-        )
-      );
-    } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Unable to load forms.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const loadForms = async () => fetchForms(username);
-
-  useEffect(() => {
-    if (username) {
-      void fetchForms(username);
-    }
-  }, [username]);
-
-  const deleteForm = async (formId: string) => {
-    if (!confirm("Delete this form and all of its responses?")) return;
-
-    try {
-      await requestJson<{ id: string }>(
-        `/api/forms/${formId}?createdBy=${encodeURIComponent(username)}`,
-        { method: "DELETE" }
-      );
-      setForms((current) => current.filter((form) => form._id !== formId));
-    } catch (deleteError) {
-      setError(deleteError instanceof Error ? deleteError.message : "Unable to delete form.");
-    }
-  };
-
-  const copyLink = async (formId: string) => {
-    const link = `${window.location.origin}/form/${formId}`;
-    await navigator.clipboard.writeText(link);
-  };
+  const {
+    username,
+    setUsername,
+    forms,
+    loading,
+    error,
+    loadForms,
+    deleteForm,
+    copyLink,
+  } = useFormsList(initialUsername);
 
   return (
     <main className="min-h-screen bg-slate-50 p-4 md:p-8">
@@ -68,7 +24,9 @@ export default function FormsList({ initialUsername }: FormsListProps) {
         <header className="mb-8">
           <div className="flex items-center justify-between mb-4">
             <div>
-              <h1 className="text-2xl font-bold text-slate-900">Existing forms</h1>
+              <h1 className="text-2xl font-bold text-slate-900">
+                Existing forms
+              </h1>
               <p className="text-slate-500">Manage drafts, published links, and responses.</p>
             </div>
             <a
@@ -83,7 +41,9 @@ export default function FormsList({ initialUsername }: FormsListProps) {
         <section className="mb-8">
           <div className="flex flex-col md:flex-row gap-4 items-end">
             <div className="flex-1">
-              <label className="block text-sm font-medium text-slate-700 mb-1">Username</label>
+              <label className="block text-sm font-medium text-slate-700 mb-1">
+                Username
+              </label>
               <input
                 value={username}
                 onChange={(event) => setUsername(event.target.value)}
@@ -111,7 +71,10 @@ export default function FormsList({ initialUsername }: FormsListProps) {
         <section>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {forms.map((form) => (
-              <article key={form._id} className="bg-white border border-slate-200 rounded-xl p-6 hover:shadow-md transition-shadow">
+              <article
+                key={form._id}
+                className="bg-white border border-slate-200 rounded-xl p-6 hover:shadow-md transition-shadow"
+              >
                 <div className="flex items-center justify-between mb-4">
                   <span
                     className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${
@@ -123,7 +86,9 @@ export default function FormsList({ initialUsername }: FormsListProps) {
                     {form.status}
                   </span>
                 </div>
-                <h2 className="text-lg font-semibold text-slate-900 mb-2">{form.title}</h2>
+                <h2 className="text-lg font-semibold text-slate-900 mb-2">
+                  {form.title}
+                </h2>
                 <p className="text-slate-500 text-sm mb-4 line-clamp-2">
                   {form.description || "No description"}
                 </p>

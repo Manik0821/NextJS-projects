@@ -1,10 +1,11 @@
 "use server";
 
-import { langfuse } from "@/lib/observability/langfuse";
+import { langfuse, langfusePromptClient } from "@/lib/observability/langfuse";
 import { schedulerService } from "@/services/scheduler/scheduler.service";
 import { getCachedPrompt } from "@/app/api/ai/ai-transcript/prompts";
 import { getWeatherIntent } from "@/app/api/ai/ai-transcript/weather-intent";
 import { callAI } from "@/services/ai";
+import { MODELS } from "@/models/models";
 
 /**
  * Central AI routing service that handles all AI requests across the application
@@ -91,7 +92,7 @@ async function handleTranscriptAI(payload: any): Promise<AnyObject> {
   }
 
   // Get weather intent if applicable (with Langfuse trace for tracking)
-  const trace = langfuse.trace({ name: "ai-transcript-intent-classification" });
+  const trace = langfuse ? langfuse.trace({ name: "ai-transcript-intent-classification" }) : null;
   const { isWeather, city } = await getWeatherIntent(latestUserMessage.content, trace);
 
   const fullMessages: any[] = [];
@@ -142,9 +143,9 @@ async function handleTranscriptAI(payload: any): Promise<AnyObject> {
   // Generate AI response via central service
   const result = await callAI({
     messages: fullMessages,
-    model: "meta/llama-3.3-70b-instruct",
+    model: MODELS.NEMOTRON_LIGHTNING,
     temperature: 0.3,
-    maxTokens: 1024,
+    maxTokens: 2048,
     traceName: "ai-transcript",
     generationName: "final-response-generation",
   });
@@ -156,7 +157,7 @@ async function handleTranscriptAI(payload: any): Promise<AnyObject> {
  * Handle general AI generation requests
  */
 async function handleGenerateAI(payload: any): Promise<AnyObject> {
-  const { systemPrompt, variables = {}, temperature = 0.3, maxTokens = 180 } = payload;
+  const { systemPrompt, variables = {}, temperature = 0.3, maxTokens = 2048 } = payload;
 
   if (!systemPrompt) {
     return { error: "systemPrompt is required" };
@@ -165,17 +166,17 @@ async function handleGenerateAI(payload: any): Promise<AnyObject> {
   // Resolve Langfuse prompt
   const resolvedSystemPrompt = await resolveSystemPrompt(systemPrompt, variables);
 
-  const trace = langfuse.trace({
+  const trace = langfuse ? langfuse.trace({
     name: "ai-generate",
     metadata: {
       promptName: systemPrompt,
       environment: process.env.NODE_ENV,
     },
-  });
+  }) : null;
 
-  const generation = trace.generation({
+  const generation = trace ? trace.generation({
     name: "ai-summary-generation",
-    model: "meta/llama-3.1-8b-instruct",
+    model: MODELS.NEMOTRON_LIGHTNING,
     modelParameters: {
       temperature,
       maxTokens,
@@ -184,7 +185,7 @@ async function handleGenerateAI(payload: any): Promise<AnyObject> {
       systemPrompt: resolvedSystemPrompt,
       variables,
     },
-  });
+  }) : null;
 
   try {
     const result = await callAI({
@@ -198,7 +199,7 @@ async function handleGenerateAI(payload: any): Promise<AnyObject> {
           content: "Generate the requested summary.",
         },
       ],
-      model: "meta/llama-3.1-8b-instruct",
+      model: MODELS.NEMOTRON_LIGHTNING,
       temperature,
       maxTokens,
       traceName: "ai-generate",
@@ -207,20 +208,20 @@ async function handleGenerateAI(payload: any): Promise<AnyObject> {
 
     const text = result.text;
 
-    generation.end({
+    generation?.end({
       output: text,
       usage: result.usage,
     });
 
-    trace.update({ output: text });
+    trace?.update({ output: text });
 
     return { success: true, text };
   } catch (error: any) {
-    generation.end({
+    generation?.end({
       output: { error: error.message },
     });
 
-    trace.update({ output: { error: error.message } });
+    trace?.update({ output: { error: error.message } });
 
     throw error;
   }
@@ -271,8 +272,26 @@ async function resolveSystemPrompt(
   promptName: string,
   variables: Record<string, any> = {}
 ): Promise<string> {
+  if (!langfusePromptClient) {
+    console.error("Langfuse prompt client is not initialized.");
+    return `
+You are a concise AI assistant.
+
+Rules:
+- Ignore raw JavaScript object syntax.
+- If objects appear in the prompt, extract useful information only.
+- Never mention "[object Object]".
+- Answer naturally.
+- Keep responses brief and readable.
+- Do not say things like given incomplete info or analysis of.
+- Give answer from whatever you have got.
+`;
+  }
+
   try {
-    const langfusePrompt = await langfuse.getPrompt(promptName);
+    const langfusePrompt = await langfusePromptClient.prompt.get(promptName, {
+      label: "production",
+    });
 
     if (!langfusePrompt) {
       console.error(`Prompt not found: ${promptName}`);

@@ -1,17 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useFormState, createQuestion } from "./hooks/useFormState";
 import AiFormPanel from "@/components/form-builder/AiFormPanel";
 import QuestionEditor from "@/components/form-builder/QuestionEditor";
 import ResponseSettings from "@/components/form-builder/ResponseSettings";
-import { requestJson } from "@/lib/client-api";
-import {
-  FormQuestion,
-  FormRecord,
-  FormSettings,
-  FormStatus,
-} from "@/types/form";
 
 interface FormBuilderProps {
   mode: "create" | "edit";
@@ -19,19 +12,7 @@ interface FormBuilderProps {
   initialPrompt?: string;
   sourceApp?: string;
   externalUserId?: string;
-  initialForm?: FormRecord;
-}
-
-function createQuestion(order: number): FormQuestion {
-  return {
-    id: crypto.randomUUID(),
-    title: "",
-    description: "",
-    type: "short_text",
-    required: false,
-    options: [],
-    order,
-  };
+  initialForm?: any;
 }
 
 export default function FormBuilder({
@@ -43,152 +24,38 @@ export default function FormBuilder({
   initialForm,
 }: FormBuilderProps) {
   const router = useRouter();
-  const [username, setUsername] = useState(initialForm?.createdBy ?? initialUsername);
-  const [title, setTitle] = useState(initialForm?.title ?? "Untitled form");
-  const [description, setDescription] = useState(initialForm?.description ?? "");
-  const [status, setStatus] = useState<FormStatus>(initialForm?.status ?? "draft");
-  const [settings, setSettings] = useState<FormSettings>(
-    initialForm?.settings ?? {
-      collectEmail: true,
-      responseRestriction: "allow_multiple",
-    }
-  );
-  const [questions, setQuestions] = useState<FormQuestion[]>(
-    initialForm?.questions?.length ? initialForm.questions : [createQuestion(0)]
-  );
-  const [prompt, setPrompt] = useState(initialPrompt);
-  const [saving, setSaving] = useState(false);
-  const [aiLoading, setAiLoading] = useState(false);
-  const [error, setError] = useState("");
-  const [aiError, setAiError] = useState("");
-  const [savedMessage, setSavedMessage] = useState("");
-
-  const formId = initialForm?._id;
-  const publicUrl = useMemo(
-    () => (formId && typeof window !== "undefined" ? `${window.location.origin}/form/${formId}` : ""),
-    [formId]
-  );
-
-  const normalizedQuestions = questions.map((question, index) => ({
-    ...question,
-    order: index,
-  }));
-
-  const save = async (status: FormStatus) => {
-    setSaving(true);
-    setError("");
-    setSavedMessage("");
-
-    try {
-      if (!username.trim()) throw new Error("Username is required.");
-      if (!title.trim()) throw new Error("Form title is required.");
-
-      if (mode === "create") {
-        const result = await requestJson<{
-          form: FormRecord;
-          editUrl: string;
-          publicUrl: string;
-        }>("/api/forms", {
-          method: "POST",
-          body: JSON.stringify({
-            title,
-            description,
-            createdBy: username,
-            sourceApp,
-            externalUserId,
-            status,
-            settings,
-            questions: normalizedQuestions,
-          }),
-        });
-
-        localStorage.setItem("form-studio-username", username.trim());
-        router.push(`${result.editUrl}?username=${encodeURIComponent(username.trim())}`);
-        return;
-      }
-
-      if (!formId) throw new Error("Form ID is missing.");
-
-      await requestJson<FormRecord>(`/api/forms/${formId}`, {
-        method: "PATCH",
-        body: JSON.stringify({
-          createdBy: username,
-          title,
-          description,
-          status,
-          settings,
-          questions: normalizedQuestions,
-        }),
-      });
-
-      setStatus(status);
-      setSavedMessage(status === "published" ? "Form published." : "Draft saved.");
-      router.refresh();
-    } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "Unable to save form.");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const generateWithAI = async () => {
-    setAiLoading(true);
-    setAiError("");
-
-    try {
-      const result = await requestJson<{
-        intent: string;
-        form: FormRecord;
-      }>("/api/ai/forms", {
-        method: "POST",
-        body: JSON.stringify({
-          prompt,
-          createdBy: username,
-          sourceApp,
-          externalUserId,
-          formId,
-        }),
-      });
-
-      const generated = result.form;
-      localStorage.setItem("form-studio-username", username.trim());
-
-      if (mode === "create" || generated._id !== formId) {
-        router.push(`/forms/${generated._id}/edit?username=${encodeURIComponent(username.trim())}`);
-        return;
-      }
-
-      setTitle(generated.title);
-      setDescription(generated.description);
-      setSettings(generated.settings);
-      setStatus(generated.status);
-      setQuestions(generated.questions);
-      setSavedMessage("AI changes applied.");
-    } catch (generateError) {
-      setAiError(
-        generateError instanceof Error ? generateError.message : "Unable to generate form."
-      );
-    } finally {
-      setAiLoading(false);
-    }
-  };
-
-  const updateQuestion = (index: number, question: FormQuestion) => {
-    setQuestions((current) =>
-      current.map((item, currentIndex) => (currentIndex === index ? question : item))
-    );
-  };
-
-  const moveQuestion = (index: number, direction: -1 | 1) => {
-    const target = index + direction;
-    if (target < 0 || target >= questions.length) return;
-
-    setQuestions((current) => {
-      const copy = [...current];
-      [copy[index], copy[target]] = [copy[target], copy[index]];
-      return copy;
-    });
-  };
+  const {
+    username,
+    setUsername,
+    title,
+    setTitle,
+    description,
+    setDescription,
+    status,
+    settings,
+    setSettings,
+    questions,
+    setQuestions,
+    prompt,
+    setPrompt,
+    saving,
+    aiLoading,
+    error,
+    aiError,
+    savedMessage,
+    publicUrl,
+    save,
+    generateWithAI,
+    updateQuestion,
+    moveQuestion,
+  } = useFormState({
+    mode,
+    initialUsername,
+    initialPrompt,
+    sourceApp,
+    externalUserId,
+    initialForm,
+  });
 
   return (
     <main className="min-h-screen bg-slate-50 p-4 md:p-8">
@@ -211,7 +78,8 @@ export default function FormBuilder({
             <div className="flex items-center gap-3">
               <button
                 type="button"
-                onClick={() => router.push(`/forms?username=${encodeURIComponent(username)}`)}
+                onClick={() =>
+                  router.push(`/forms?username=${encodeURIComponent(username)}`)}
                 className="px-4 py-2 bg-white border border-slate-200 text-slate-700 text-sm font-semibold rounded-lg hover:bg-slate-50 transition-colors"
               >
                 Existing forms
@@ -242,7 +110,9 @@ export default function FormBuilder({
           <div className="bg-white border border-slate-200 rounded-xl p-6 shadow-sm">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-2">Creator username</label>
+                <label className="block text-sm font-medium text-slate-700 mb-2">
+                  Creator username
+                </label>
                 <input
                   value={username}
                   onChange={(event) => setUsername(event.target.value)}
@@ -250,7 +120,9 @@ export default function FormBuilder({
                 />
               </div>
               <div className="flex items-end">
-                <label className="block text-sm font-medium text-slate-700 mb-2">Status</label>
+                <label className="block text-sm font-medium text-slate-700 mb-2">
+                  Status
+                </label>
                 <input
                   value={status}
                   disabled
@@ -260,7 +132,9 @@ export default function FormBuilder({
             </div>
 
             <div className="mb-6">
-              <label className="block text-sm font-medium text-slate-700 mb-2">Form title</label>
+              <label className="block text-sm font-medium text-slate-700 mb-2">
+                Form title
+              </label>
               <input
                 value={title}
                 onChange={(event) => setTitle(event.target.value)}
@@ -269,7 +143,9 @@ export default function FormBuilder({
             </div>
 
             <div className="mb-6">
-              <label className="block text-sm font-medium text-slate-700 mb-2">Description</label>
+              <label className="block text-sm font-medium text-slate-700 mb-2">
+                Description
+              </label>
               <textarea
                 rows={3}
                 value={description}
@@ -288,11 +164,18 @@ export default function FormBuilder({
             <div className="flex items-center justify-between mb-6">
               <div>
                 <h2 className="text-lg font-bold text-slate-900">Questions</h2>
-                <p className="text-slate-500 text-sm">Add, edit, remove, or reorder fields.</p>
+                <p className="text-slate-500 text-sm">
+                  Add, edit, remove, or reorder fields.
+                </p>
               </div>
               <button
                 type="button"
-                onClick={() => setQuestions((current) => [...current, createQuestion(current.length)])}
+                onClick={() =>
+                  setQuestions((current) => [
+                    ...current,
+                    createQuestion(current.length),
+                  ])
+                }
                 className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white text-sm font-semibold rounded-lg hover:bg-indigo-700 transition-colors"
               >
                 <span>+</span> Add question
@@ -307,7 +190,9 @@ export default function FormBuilder({
                 total={questions.length}
                 onChange={(updated) => updateQuestion(index, updated)}
                 onRemove={() =>
-                  setQuestions((current) => current.filter((_, currentIndex) => currentIndex !== index))
+                  setQuestions((current) =>
+                    current.filter((_, currentIndex) => currentIndex !== index)
+                  )
                 }
                 onMove={(direction) => moveQuestion(index, direction)}
               />

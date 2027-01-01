@@ -59,6 +59,7 @@ Multi-turn conversational assistant powered by:
 * Dynamic weather-aware responses
 * Reusable AI summary components
 * Feature-specific prompt execution
+* **Formatted response rendering**: AI responses are parsed via `formatResponse()` into structured blocks (bullet lists, headings, bold text, numbered lists, blockquotes, code blocks) and rendered as React components using `FormattedResponse` + `BlockRenderer`. Bold markdown (`**text**`) renders as `<strong>`, bullet lists (`- item`) render as `<ul>`/`<li>`, etc.
 
 ---
 
@@ -244,6 +245,14 @@ Used for:
 Running:
 
 * Meta Llama 3.3 70B Instruct
+
+### Formatting Service (`src/services/formatting/`)
+
+Converts raw AI responses into structured, formatted blocks:
+
+* `formatResponse(text)` - Parses markdown (headings, bold, italic, bullet/numbered lists, blockquotes, code blocks, horizontal rules) into `FormattedBlock[]`
+* `FormattedResponse` component - Renders blocks via `BlockRenderer` using `dangerouslySetInnerHTML` for inline formatting (`<strong>`, `<em>`, `<a>`)
+* `formatBold`, `formatItalic`, `formatLinks`, `escapeHtml` - Inline markdown-to-HTML utilities
 
 ---
 

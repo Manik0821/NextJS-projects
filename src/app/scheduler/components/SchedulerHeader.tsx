@@ -2,6 +2,16 @@
 
 import styles from "./SchedulerHeader.module.css";
 
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MONTHS = [
+  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
+
+function formatHeaderDate(date: Date): string {
+  return `${WEEKDAYS[date.getDay()]}, ${MONTHS[date.getMonth()]} ${date.getDate()}`;
+}
+
 interface SchedulerHeaderProps {
   selectedDate: Date;
   view: "day" | "week" | "month";
@@ -28,11 +38,7 @@ export default function SchedulerHeader({
         {/* Element 1: Date Info (Top Left in Grid, First on Line) */}
         <div className={styles.boxDate}>
           <h2 className={styles.dateTitle}>
-            {selectedDate.toLocaleDateString(undefined, {
-              weekday: "short",
-              month: "short",
-              day: "numeric",
-            })}
+            {formatHeaderDate(selectedDate)}
           </h2>
           <p className={styles.yearSubtitle}>{selectedDate.getFullYear()}</p>
         </div>

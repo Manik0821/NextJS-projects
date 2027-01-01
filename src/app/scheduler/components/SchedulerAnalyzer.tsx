@@ -13,6 +13,19 @@ import {
 import { formatDate } from "@/lib/scheduler/utils/date";
 import styles from "./SchedulerAnalyzer.module.css";
 
+const WEEKDAYS_LONG = [
+  "Sunday", "Monday", "Tuesday", "Wednesday",
+  "Thursday", "Friday", "Saturday",
+];
+const MONTHS_LONG = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
+
+function formatAnalyzerDate(date: Date): string {
+  return `${WEEKDAYS_LONG[date.getDay()]}, ${MONTHS_LONG[date.getMonth()]} ${date.getDate()}`;
+}
+
 interface SchedulerAnalyzerProps {
   date: Date;
   tasks: Task[];
@@ -144,11 +157,7 @@ export default function SchedulerAnalyzer({
       return lines.join("\n");
     }
 
-    lines.push(`Hello! Here's your personal secretary summary for ${date.toLocaleDateString(undefined, {
-      weekday: "long",
-      month: "long",
-      day: "numeric",
-    })}.`);
+    lines.push(`Hello! Here's your personal secretary summary for ${formatAnalyzerDate(date)}.`);
 
     lines.push(
       `You have ${sum.totalTasks} task${sum.totalTasks !== 1 ? "s" : ""} scheduled today, totaling ${sum.totalDurationFormatted} of focused time. Your workload score is ${sum.workloadScore}%.`
@@ -319,11 +328,7 @@ export default function SchedulerAnalyzer({
           </button>
         </div>
         <span className={styles.analyzerDate}>
-          {date.toLocaleDateString(undefined, {
-            weekday: "long",
-            month: "long",
-            day: "numeric",
-          })}
+          {formatAnalyzerDate(date)}
         </span>
       </div>
 

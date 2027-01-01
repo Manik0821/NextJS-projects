@@ -4,19 +4,19 @@ import { MODELS } from "./models";
 
 export const TASK_CONFIG = {
   classifier: {
-    model: MODELS.LLAMA_8B,
+    model: MODELS.NEMOTRON_LIGHTNING,
     temperature: 0,
-    maxTokens: 100,
+    maxTokens: 2048,
   },
 
   chat: {
-    model: MODELS.LLAMA_70B,
+    model: MODELS.NEMOTRON_LIGHTNING,
     temperature: 0.3,
-    maxTokens: 1024,
+    maxTokens: 2048,
   },
 
   reasoning: {
-    model: MODELS.DEEPSEEK_R1,
+    model: MODELS.NEMOTRON_LIGHTNING,
     temperature: 0,
     maxTokens: 2048,
   },

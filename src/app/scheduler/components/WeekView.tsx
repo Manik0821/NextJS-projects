@@ -9,6 +9,12 @@ import { formatLocalDate, getHourLabel, getWeekViewEvents } from "./weekView.hel
 import WeekViewEvent from "./WeekViewEvent";
 import styles from "./weekView.module.css";
 
+const WEEKDAYS_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+function formatWeekDayLabel(date: Date): string {
+  return WEEKDAYS_SHORT[date.getDay()];
+}
+
 interface Props {
   date: Date;
   tasks: Task[];
@@ -89,7 +95,7 @@ export default function WeekView({ date, tasks }: Props) {
           >
             <div className={styles.weekStickyHeader}>
               <div className={styles.weekDayLabel}>
-                {day.toLocaleDateString(undefined, { weekday: "short" })}
+                {formatWeekDayLabel(day)}
               </div>
               <div className={styles.weekDayNumber}>{day.getDate()}</div>
             </div>
