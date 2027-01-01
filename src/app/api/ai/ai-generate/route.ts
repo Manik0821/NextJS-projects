@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { chatAI, AI_DEFAULTS } from "@/services/ai";
-import { langfuse } from "../ai-transcript/langfuse";
+import { langfuse } from "@/lib/observability/langfuse";
 import { langfusePromptClient } from "@/lib/observability/langfuse";
 import { formatResponse } from "@/services/formatting";
 

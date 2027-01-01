@@ -16,6 +16,7 @@
     "@langfuse/client": "^6.3.0",
     "@langfuse/openai": "^5.14.0",
     "@langfuse/otel": "^5.5.3",
+    "@langfuse/tracing": "^5.14.0",
     "@opentelemetry/sdk-node": "^0.221.0",
     "@types/node": "25.2.3",
     "@types/react": "19.2.13",

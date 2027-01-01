@@ -22,6 +22,7 @@ const AiTranscript = () => {
     const [chat, setChat] = useState<ChatMessage[]>(initialChat);
     const [inputVal, setInputVal] = useState('');
     const [loading, setLoading] = useState(false);
+    const [sessionId, setSessionId] = useState<string>('');
     const chatWindowRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
@@ -31,7 +32,7 @@ const AiTranscript = () => {
                 behavior: 'smooth',
             });
         }
-    }, [chat, loading]); // Added loading as a dependency to scroll when "thinking" appears
+    }, [chat, loading]);
 
     const handleSendMessage = async (e: KeyboardEvent<HTMLInputElement>) => {
         if (e.key !== 'Enter' || inputVal.trim() === '' || loading) return;
@@ -54,15 +55,18 @@ const AiTranscript = () => {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ 
-                    history: updatedChatWithUser.map(msg => ({
-                        role: msg.sender === 'user' ? 'user' : 'assistant',
-                        content: msg.message
-                    }))
+                    message: userText,
+                    sessionId: sessionId || undefined
                 }),
             });
 
             const data = await res.json();
             if (data.error) throw new Error(data.error);
+
+            // Store session ID for next request
+            if (data.sessionId) {
+                setSessionId(data.sessionId);
+            }
 
             const aiMessage: ChatMessage = {
                 sender: 'ai',
@@ -137,14 +141,30 @@ const AiTranscript = () => {
             </div>
             
             <div className="input-block">
-                <input 
-                    type="text" 
-                    placeholder={loading ? "Waiting for AI..." : "Ask a question about your transcripts..."}
-                    value={inputVal}
-                    onChange={(e) => setInputVal(e.target.value)}
-                    onKeyDown={handleSendMessage} 
-                    disabled={loading}
-                />
+                <div className="input-wrapper">
+                    <input 
+                        type="text" 
+                        placeholder={loading ? "Waiting for AI..." : "Ask a question about your transcripts..."}
+                        value={inputVal}
+                        onChange={(e) => setInputVal(e.target.value)}
+                        onKeyDown={handleSendMessage} 
+                        disabled={loading}
+                    />
+                    <button 
+                        className="send-button"
+                        onClick={(e) => {
+                            e.preventDefault();
+                            handleSendMessage({ key: 'Enter', preventDefault: () => {} } as any);
+                        }}
+                        disabled={loading || inputVal.trim() === ''}
+                        aria-label="Send message"
+                    >
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                            <line x1="22" y1="2" x2="11" y2="13"></line>
+                            <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                        </svg>
+                    </button>
+                </div>
             </div>
         </div>
     );

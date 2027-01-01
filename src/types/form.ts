@@ -22,6 +22,7 @@ export interface FormQuestion {
 
 export interface FormSettings {
   collectEmail: boolean;
+  preventAIResponseAccess: boolean;
   responseRestriction: ResponseRestriction;
 }
 

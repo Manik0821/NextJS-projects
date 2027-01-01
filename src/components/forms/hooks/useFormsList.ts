@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { requestJson } from "@/lib/client-api";
 import { FormRecord } from "@/types/form";
 
@@ -17,15 +17,12 @@ export interface UseFormsListReturn {
 }
 
 export function useFormsList(initialUsername: string): UseFormsListReturn {
-  const [username, setUsername] = useState(() => {
-    if (typeof window === "undefined") {
-      return initialUsername || "";
-    }
-    return initialUsername || localStorage.getItem("form-studio-username") || "";
-  });
+  const [username, setUsername] = useState(() => initialUsername || "");
   const [forms, setForms] = useState<FormRecord[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [hydrated, setHydrated] = useState(false);
+  const hydratedRef = useRef(false);
 
   const fetchForms = useCallback(async (value: string) => {
     const normalized = value.trim();
@@ -55,10 +52,26 @@ export function useFormsList(initialUsername: string): UseFormsListReturn {
   const loadForms = useCallback(() => fetchForms(username), [username, fetchForms]);
 
   useEffect(() => {
-    if (username) {
+    if (typeof window !== "undefined" && !hydratedRef.current) {
+      const stored = localStorage.getItem("form-studio-username");
+      if (stored) {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setUsername(stored);
+      }
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setHydrated(true);
+      hydratedRef.current = true;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (username && hydrated) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       void fetchForms(username);
     }
-  }, [username, fetchForms]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [username, hydrated, fetchForms]);
 
   const deleteForm = async (formId: string) => {
     if (!confirm("Delete this form and all of its responses?")) return;

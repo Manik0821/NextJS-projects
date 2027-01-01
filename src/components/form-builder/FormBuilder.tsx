@@ -80,9 +80,9 @@ export default function FormBuilder({
                 type="button"
                 onClick={() =>
                   router.push(`/forms?username=${encodeURIComponent(username)}`)}
-                className="px-4 py-2 bg-white border border-slate-200 text-slate-700 text-sm font-semibold rounded-lg hover:bg-slate-50 transition-colors"
+                className="inline-flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 text-slate-700 text-sm font-semibold rounded-lg hover:bg-slate-50 transition-colors"
               >
-                Existing forms
+                <span>←</span> Back to forms
               </button>
               {publicUrl && status === "published" && (
                 <a

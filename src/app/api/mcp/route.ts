@@ -18,6 +18,8 @@ import { getPublishedForm } from "@/services/form.service";
 import { submitResponse } from "@/services/response.service";
 import { executeAIFormRequest } from "@/services/ai-form.service";
 import { AIFormRequest } from "@/types/ai";
+import { getFormSchema } from "@/services/form-filling/form-schema.service";
+import { validateResponseForMCP } from "@/services/form-filling/response-validation.service";
 
 interface MCPTool {
   name: string;
@@ -57,6 +59,7 @@ const FORM_STUDIO_TOOLS: MCPTool[] = [
           type: "object",
           properties: {
             collectEmail: { type: "boolean" },
+            preventAIResponseAccess: { type: "boolean" },
             responseRestriction: { type: "string", enum: ["allow_multiple", "one_per_email"] },
           },
         },
@@ -268,6 +271,72 @@ const FORM_STUDIO_TOOLS: MCPTool[] = [
       required: ["createdBy"],
     },
   },
+  {
+    name: "form_schema_get",
+    description: "Get complete form schema including questions and response format for AI-assisted submission",
+    inputSchema: {
+      type: "object",
+      properties: {
+        id: { type: "string", description: "Form ID" },
+      },
+      required: ["id"],
+    },
+  },
+  {
+    name: "form_response_validate",
+    description: "Validate a response against form schema without submitting",
+    inputSchema: {
+      type: "object",
+      properties: {
+        id: { type: "string", description: "Form ID" },
+        respondentEmail: { type: "string", description: "Respondent email" },
+        answers: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              questionId: { type: "string" },
+              value: { type: ["string", "array"] },
+            },
+            required: ["questionId", "value"],
+          },
+        },
+      },
+      required: ["id", "answers"],
+    },
+  },
+  {
+    name: "form_response_submit_batch",
+    description: "Submit multiple responses at once",
+    inputSchema: {
+      type: "object",
+      properties: {
+        id: { type: "string", description: "Form ID" },
+        responses: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              respondentEmail: { type: "string" },
+              answers: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    questionId: { type: "string" },
+                    value: { type: ["string", "array"] },
+                  },
+                  required: ["questionId", "value"],
+                },
+              },
+            },
+            required: ["answers"],
+          },
+        },
+      },
+      required: ["id", "responses"],
+    },
+  },
 ];
 
 const TOOL_MAP: Record<string, MCPTool> = {};
@@ -358,7 +427,9 @@ async function handleMCPRequest(body: any) {
             result = await publishForm(args.id, args.createdBy);
             break;
           case "form_responses":
-            result = await listResponses(args.id, args.createdBy);
+            result = await listResponses(args.id, args.createdBy, {
+              requestedByAI: true,
+            });
             break;
           case "form_public_get":
             result = await getPublishedForm(args.id);
@@ -376,6 +447,27 @@ async function handleMCPRequest(body: any) {
               formId: args.formId,
             };
             result = await executeAIFormRequest(aiRequest);
+            break;
+          }
+          case "form_schema_get":
+            result = await getFormSchema(args.id);
+            break;
+          case "form_response_validate":
+            result = await validateResponseForMCP(args.id, args.respondentEmail, args.answers);
+            break;
+          case "form_response_submit_batch": {
+            const { submitResponse } = await import("@/services/response.service");
+            const results = await Promise.allSettled(
+              args.responses.map((r: any) => submitResponse(args.id, r))
+            );
+            result = {
+              successful: results
+                .filter((r): r is PromiseFulfilledResult<any> => r.status === "fulfilled")
+                .map((r) => r.value),
+              failed: results
+                .filter((r): r is PromiseRejectedResult => r.status === "rejected")
+                .map((r) => ({ error: r.reason.message })),
+            };
             break;
           }
           default:

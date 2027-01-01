@@ -66,9 +66,22 @@ export function normalizeSettings(
     responseRestriction === "one_per_email"
       ? true
       : input?.collectEmail ?? current?.collectEmail ?? true;
+  const preventAIResponseAccess =
+    input?.preventAIResponseAccess ??
+    current?.preventAIResponseAccess ??
+    false;
+
+  if (typeof preventAIResponseAccess !== "boolean") {
+    throw new AppError(
+      "Invalid AI response access setting.",
+      400,
+      "INVALID_INPUT"
+    );
+  }
 
   return {
     collectEmail: Boolean(collectEmail),
+    preventAIResponseAccess,
     responseRestriction,
   };
 }

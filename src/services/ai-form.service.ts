@@ -1,4 +1,5 @@
 import { AppError } from "@/lib/errors";
+import { FetchTimeoutError, fetchWithTimeout } from "@/lib/fetch-with-timeout";
 import {
   addQuestion,
   createForm,
@@ -38,6 +39,7 @@ Supported commands:
     "description": "Share your feedback",
     "settings": {
       "collectEmail": true,
+      "preventAIResponseAccess": false,
       "responseRestriction": "allow_multiple"
     },
     "questions": [
@@ -76,6 +78,7 @@ Supported commands:
     "description": "Updated description",
     "settings": {
       "collectEmail": true,
+      "preventAIResponseAccess": false,
       "responseRestriction": "one_per_email"
     }
   }
@@ -103,6 +106,7 @@ Rules:
   "responseRestriction": "one_per_email"
 - When repeated responses are allowed, use:
   "responseRestriction": "allow_multiple"
+- Set "preventAIResponseAccess" to true only when the user asks to block the AI assistant from reading submitted responses.
 - Use the supplied formId when the user refers to an existing form.
 - Never invent usernames or database IDs.`;
 
@@ -142,28 +146,54 @@ async function promptToCommand(prompt: string, formId?: string) {
     );
   }
 
-  const response = await fetch(`${baseUrl}/chat/completions`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify({
-      model,
-      temperature: 0.1,
-      messages: [
-        { role: "system", content: SYSTEM_PROMPT },
-        {
-          role: "user",
-          content: JSON.stringify({ prompt, formId: formId ?? null }),
-        },
-      ],
-    }),
-  });
+  let response: Response;
+  try {
+    response = await fetchWithTimeout(`${baseUrl}/chat/completions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model,
+        temperature: 0.1,
+        messages: [
+          { role: "system", content: SYSTEM_PROMPT },
+          {
+            role: "user",
+            content: JSON.stringify({ prompt, formId: formId ?? null }),
+          },
+        ],
+      }),
+      timeoutMs: 30000,
+      retries: 2,
+      retryDelayMs: 1000,
+      onRetry: (attempt, error) => {
+        console.warn(
+          `[AI] Request attempt ${attempt + 1} failed, retrying:`,
+          error instanceof Error ? error.message : String(error)
+        );
+      },
+    });
+  } catch (error) {
+    if (error instanceof FetchTimeoutError) {
+      console.error(`[AI] Request timed out after ${error.timeoutMs}ms`);
+      throw new AppError(
+        "The AI request timed out. Please try again.",
+        504,
+        "AI_TIMEOUT"
+      );
+    }
+    console.error("[AI] Request failed:", error instanceof Error ? error.message : String(error));
+    throw new AppError("The AI provider request failed.", 502, "AI_PROVIDER_ERROR");
+  }
 
   if (!response.ok) {
     const details = await response.text();
-    console.error("AI provider error:", details);
+    console.error(
+      `[AI] Provider error (${response.status}):`,
+      details
+    );
     throw new AppError("The AI provider request failed.", 502, "AI_PROVIDER_ERROR");
   }
 
@@ -263,6 +293,10 @@ function normalizeAISettings(
           "boolean"
         ? settings.collectEmail
         : undefined;
+  const preventAIResponseAccess =
+    typeof settings.preventAIResponseAccess === "boolean"
+      ? settings.preventAIResponseAccess
+      : undefined;
 
   return {
     ...(collectEmail !== undefined
@@ -270,6 +304,9 @@ function normalizeAISettings(
       : {}),
     ...(responseRestriction
       ? { responseRestriction }
+      : {}),
+    ...(preventAIResponseAccess !== undefined
+      ? { preventAIResponseAccess }
       : {}),
   };
 }

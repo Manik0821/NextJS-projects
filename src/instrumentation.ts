@@ -4,11 +4,13 @@ export async function register() {
       const { NodeSDK } = await import("@opentelemetry/sdk-node");
       const { LangfuseSpanProcessor } = await import("@langfuse/otel"); //  Correct
   
+      const langfuseSpanProcessor = new LangfuseSpanProcessor();
       const sdk = new NodeSDK({
-        spanProcessors: [new LangfuseSpanProcessor()],
+        spanProcessors: [langfuseSpanProcessor],
       });
   
       sdk.start();
+      globalThis.__langfuseOtelSdk = langfuseSpanProcessor;
       console.log("🚀 Langfuse Tracing SDK Initialized Successfully");
     }
   }

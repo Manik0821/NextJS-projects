@@ -86,9 +86,11 @@ export function useFormState({
     initialForm?.status ?? "draft"
   );
   const [settings, setSettings] = useState<FormSettings>(
-    initialForm?.settings ?? {
+    {
       collectEmail: true,
+      preventAIResponseAccess: false,
       responseRestriction: "allow_multiple",
+      ...initialForm?.settings,
     }
   );
   const [questions, setQuestions] = useState<FormQuestion[]>(

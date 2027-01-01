@@ -1,156 +1,154 @@
-// src/app/api/ai/ai-transcript/route.ts
-
 import { NextResponse } from "next/server";
 import { callAI, AI_DEFAULTS } from "@/services/ai";
 import { getWeatherIntent } from "./weather-intent";
-import { langfuse } from "./langfuse";
+import { langfuse } from "@/lib/observability/langfuse";
 import { getCachedPrompt } from "./prompts";
 import { formatResponse } from "@/services/formatting";
 import { getFormIntent } from "./form-intent";
 import { callMCPTool } from "./mcp-client";
-
-type ChatHistoryItem = {
-  role?: "user" | "assistant";
-  sender?: "user" | "ai";
-  content?: unknown;
-  message?: unknown;
-};
-
-function normalizeHistory(history: unknown[]): ChatHistoryItem[] {
-  return history.filter(Boolean).map((item) => item as ChatHistoryItem);
-}
+import { ChatHistoryManager } from "@/services/chat-history/chat-history.manager";
+import type { AIMessage } from "@/types/chat-history";
+import { filterFormListResult, getLatestUserMessage } from "./request-context";
 
 export async function POST(request: Request) {
-  // Start an overall Langfuse Trace for this HTTP Request
-  const trace = langfuse ? langfuse.trace({
-    name: "ai-transcript-endpoint",
-    metadata: {
-      model: AI_DEFAULTS.model,
-      environment: process.env.NODE_ENV,
-    }
-  }) : null;
+  const trace = langfuse
+    ? langfuse.trace({
+        name: "ai-transcript-endpoint",
+        metadata: {
+          model: AI_DEFAULTS.model,
+          environment: process.env.NODE_ENV,
+        },
+      })
+    : null;
 
   try {
-    const body = await request.json();
-    const { history } = body;
+    const body: unknown = await request.json();
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json({ error: "A chat message is required" }, { status: 400 });
+    }
 
-    if (!history || !Array.isArray(history)) {
-      trace?.update({ output: { error: "Missing payload history" } });
+    const requestBody = body as Record<string, unknown>;
+    const latestUserMessage = getLatestUserMessage(requestBody);
+    if (!latestUserMessage) {
+      trace?.update({ output: { error: "Missing user message" } });
       return NextResponse.json(
-        { error: "Chat conversation history payload is required" },
+        { error: "A non-empty chat message is required" },
         { status: 400 }
       );
     }
 
-    // Log tracking metadata on your trace
-    trace?.update({
-      input: { historyLength: history.length },
-    });
+    trace?.update({ input: { messageLength: latestUserMessage.length } });
 
-    // Fetch the main assistant instructions from Langfuse
     const assistantPrompt = await getCachedPrompt("weather_assistant_main");
     const compiledAssistantPrompt = assistantPrompt.compile();
+    const historyManager =
+      typeof requestBody.sessionId === "string"
+        ? ChatHistoryManager.deserialize(requestBody.sessionId)
+        : new ChatHistoryManager();
+    if (historyManager.isExpired()) {
+      historyManager.clear();
+    }
 
-    const fullMessages: any[] = [
-      { role: "system", content: compiledAssistantPrompt },
-    ];
+    const recentMessages = historyManager.getRecentMessages();
+    const hasRecentFormContext = recentMessages.some((message) =>
+      /\bforms?\b/i.test(message.content)
+    );
+    const formIntent = getFormIntent(latestUserMessage, hasRecentFormContext);
+    const contextMessages: AIMessage[] = [];
 
-    const normalizedHistory = normalizeHistory(history).map((item) => {
-      const role =
-        item.role ??
-        (item.sender === "ai" ? "assistant" : item.sender === "user" ? "user" : undefined);
-      const content =
-        typeof item.content === "string"
-          ? item.content
-          : typeof item.message === "string"
-            ? item.message
-            : "";
-      return role ? { role, content } : null;
-    }).filter((item): item is { role: "user" | "assistant"; content: string } => item !== null);
-
-    const latestUserMessage = [...normalizedHistory]
-      .reverse()
-      .find((msg) => msg.role === "user");
-
-    if (latestUserMessage) {
-      const formIntent = getFormIntent(latestUserMessage.content);
-
-      // Weather context is optional and must not block form/chat requests.
-      let isWeather = false;
-      let city = "";
-      if (!formIntent.isForm) {
+    if (!formIntent.isForm) {
+      const genericListFollowUp =
+        /^(?:list|show|display)\s+(?:them|those)(?:\s+(?:all|down))?[?.!]*$/i.test(
+          latestUserMessage
+        );
+      if (!genericListFollowUp) {
         try {
-          const weatherIntent = await getWeatherIntent(latestUserMessage.content, trace);
-          isWeather = Boolean(weatherIntent.isWeather);
-          city = weatherIntent.city ?? "";
+          const weatherIntent = await getWeatherIntent(latestUserMessage, trace);
+          const city = typeof weatherIntent.city === "string" ? weatherIntent.city : "";
+          if (weatherIntent.isWeather && city) {
+            try {
+              const baseUrl =
+                process.env.NEXT_PUBLIC_BASE_URL ?? "http://localhost:3000";
+              const [currentRes, forecastRes, historicalRes] = await Promise.all([
+                fetch(`${baseUrl}/api/weather/current?name=${encodeURIComponent(city)}`),
+                fetch(`${baseUrl}/api/weather/forecast?name=${encodeURIComponent(city)}`),
+                fetch(`${baseUrl}/api/weather/historical?name=${encodeURIComponent(city)}`),
+              ]);
+
+              const current = await currentRes.json();
+              const forecast = await forecastRes.json();
+              const historical = await historicalRes.json();
+              const contextPrompt = await getCachedPrompt("weather_context_wrapper");
+              contextMessages.push({
+                role: "system",
+                content: contextPrompt.compile({
+                  city,
+                  temp: current.current?.temperature_2m ?? "N/A",
+                  humidity: current.current?.relative_humidity_2m ?? "N/A",
+                  wind: current.current?.wind_speed_10m ?? "N/A",
+                  forecast: JSON.stringify(forecast),
+                  historical: JSON.stringify(historical),
+                }),
+              });
+            } catch (weatherError) {
+              console.error("Weather API Error:", weatherError);
+            }
+          }
         } catch (weatherIntentError) {
           console.warn("Weather intent unavailable:", weatherIntentError);
         }
       }
+    }
 
-      if (isWeather && city) {
-        try {
-          const baseUrl =
-            process.env.NEXT_PUBLIC_BASE_URL ??
-            "http://localhost:3000";
-
-          const [currentRes, forecastRes, historicalRes] = await Promise.all([
-            fetch(`${baseUrl}/api/weather/current?name=${encodeURIComponent(city)}`),
-            fetch(`${baseUrl}/api/weather/forecast?name=${encodeURIComponent(city)}`),
-            fetch(`${baseUrl}/api/weather/historical?name=${encodeURIComponent(city)}`)
-          ]);
-
-          const current = await currentRes.json();
-          const forecast = await forecastRes.json();
-          const historical = await historicalRes.json();
-
-          const contextPrompt = await getCachedPrompt("weather_context_wrapper");
-          const weatherContext = contextPrompt.compile({
-            city: city,
-            temp: current.current?.temperature_2m ?? "N/A",
-            humidity: current.current?.relative_humidity_2m ?? "N/A",
-            wind: current.current?.wind_speed_10m ?? "N/A",
-            forecast: JSON.stringify(forecast),
-            historical: JSON.stringify(historical),
-          });
-
-          fullMessages.push({
-            role: "system",
-            content: weatherContext,
-          });
-        } catch (weatherError) {
-          console.error("Weather API Error:", weatherError);
-        }
-      }
-
-      if (formIntent.isForm && formIntent.tool && formIntent.arguments) {
-        try {
-          const baseUrl = process.env.NEXT_PUBLIC_BASE_URL ?? "http://localhost:3000";
-          const mcpResult = await callMCPTool(
-            baseUrl,
-            formIntent.tool,
-            formIntent.arguments
-          );
-          fullMessages.push({
-            role: "system",
-            content: `Form Studio MCP result: ${JSON.stringify(mcpResult)}`,
-          });
-        } catch (formError) {
-          const message = formError instanceof Error ? formError.message : String(formError);
-          console.error("Form Studio MCP Error:", message);
-          fullMessages.push({
-            role: "system",
-            content: `Form Studio MCP error: ${message}`,
-          });
-        }
+    if (formIntent.isForm && formIntent.tool && formIntent.arguments) {
+      try {
+        const baseUrl = process.env.NEXT_PUBLIC_BASE_URL ?? "http://localhost:3000";
+        const mcpResult = await callMCPTool(
+          baseUrl,
+          formIntent.tool,
+          formIntent.arguments
+        );
+        const searchTitle = formIntent.arguments.searchTitle;
+        const relevantResult =
+          typeof searchTitle === "string"
+            ? filterFormListResult(mcpResult, searchTitle)
+            : mcpResult;
+        contextMessages.push({
+          role: "system",
+          content: [
+            "Authoritative Form Studio data for the latest user request:",
+            JSON.stringify(relevantResult),
+            "Answer only about the requested form using this data. If matchingForms is empty, say that the form was not found. Do not reuse details from earlier assistant messages.",
+          ].join("\n"),
+        });
+      } catch (formError) {
+        const message = formError instanceof Error ? formError.message : String(formError);
+        console.error("Form Studio MCP Error:", message);
+        trace?.update({ output: { errorMessage: message } });
+        return NextResponse.json(
+          { error: "Unable to retrieve form data", details: message },
+          { status: 502 }
+        );
       }
     }
 
-    // Add conversation history after weather context
-    fullMessages.push(...normalizedHistory);
+    // The session contains completed turns; append the current user turn once.
+    const fullMessages = historyManager.buildMessagesForAI(
+      compiledAssistantPrompt,
+      latestUserMessage
+    );
+    const messagesWithContext: AIMessage[] = [
+      fullMessages[0],
+      {
+        role: "system",
+        content: "You are this app's chat assistant for transcripts, Form Studio, weather, and general requests—not a weather-only assistant. Answer the latest user message in this request, treating earlier turns as context only. Use current tool data as authoritative and never invent missing details.",
+      },
+      ...contextMessages,
+      ...fullMessages.slice(1),
+    ];
 
     const result = await callAI({
-      messages: fullMessages,
+      messages: messagesWithContext,
       model: AI_DEFAULTS.model,
       temperature: 0.3,
       maxTokens: 2048,
@@ -159,35 +157,31 @@ export async function POST(request: Request) {
     });
 
     trace?.update({ output: result.text });
+    await historyManager.addExchange(latestUserMessage, result.text);
 
-    // Format the AI response using the formatting service
     const formatted = formatResponse(result.text);
-
-    return NextResponse.json({
-      response: formatted.rawText,
-      formatted: formatted.blocks,
-      hasBullets: formatted.hasBullets,
-      hasHeadings: formatted.hasHeadings,
-      hasBold: formatted.hasBold,
-      wordCount: formatted.wordCount,
-    }, { status: 200 });
-
-  } catch (error: any) {
-    console.error("NVIDIA API Error Detail:", error);
-
-    trace?.update({
-      output: { errorMessage: error.message }
-    });
-    
     return NextResponse.json(
       {
-        error: "Failed to communicate with Llama 3.3 via NVIDIA",
-        details: error.message,
+        response: formatted.rawText,
+        formatted: formatted.blocks,
+        hasBullets: formatted.hasBullets,
+        hasHeadings: formatted.hasHeadings,
+        hasBold: formatted.hasBold,
+        wordCount: formatted.wordCount,
+        sessionId: historyManager.serialize(),
       },
+      { status: 200 }
+    );
+  } catch (error: unknown) {
+    console.error("AI transcript API error:", error);
+    const message = error instanceof Error ? error.message : String(error);
+    trace?.update({ output: { errorMessage: message } });
+
+    return NextResponse.json(
+      { error: "Failed to generate a chat response", details: message },
       { status: 500 }
     );
-  }
-  finally {
+  } finally {
     await langfuse?.flushAsync();
   }
 }

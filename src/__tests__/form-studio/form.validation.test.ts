@@ -18,6 +18,7 @@ describe("Form Validation", () => {
         status: "draft",
         settings: {
           collectEmail: true,
+          preventAIResponseAccess: false,
           responseRestriction: "allow_multiple",
         },
         questions: [
@@ -39,6 +40,7 @@ describe("Form Validation", () => {
       expect(result.externalUserId).toBe("ext123");
       expect(result.status).toBe("draft");
       expect(result.settings.collectEmail).toBe(true);
+      expect(result.settings.preventAIResponseAccess).toBe(false);
       expect(result.settings.responseRestriction).toBe("allow_multiple");
       expect(result.questions).toHaveLength(1);
       expect(result.questions[0].title).toBe("Question 1");
@@ -109,13 +111,27 @@ describe("Form Validation", () => {
 
       const result = normalizeCreateFormInput(input);
       expect(result.settings.collectEmail).toBe(true);
+      expect(result.settings.preventAIResponseAccess).toBe(false);
       expect(result.settings.responseRestriction).toBe("allow_multiple");
+    });
+
+    it("normalizes the AI response access restriction", () => {
+      expect(
+        normalizeSettings({ preventAIResponseAccess: true }, undefined)
+      ).toMatchObject({ preventAIResponseAccess: true });
+      expect(() =>
+        normalizeSettings(
+          { preventAIResponseAccess: "true" as unknown as boolean },
+          undefined
+        )
+      ).toThrow("Invalid AI response access setting.");
     });
   });
 
   describe("normalizeUpdateFormInput", () => {
     const currentSettings: FormSettings = {
       collectEmail: true,
+      preventAIResponseAccess: false,
       responseRestriction: "allow_multiple",
     };
 
@@ -283,6 +299,7 @@ describe("Form Validation", () => {
     it("should preserve current settings when not provided", () => {
       const current: FormSettings = {
         collectEmail: true,
+        preventAIResponseAccess: false,
         responseRestriction: "one_per_email",
       };
       const result = normalizeSettings({}, current);

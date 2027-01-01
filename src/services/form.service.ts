@@ -79,6 +79,7 @@ export async function updateForm(formId: string, input: UpdateFormInput) {
 
   const currentSettings = {
     collectEmail: form.settings.collectEmail,
+    preventAIResponseAccess: form.settings.preventAIResponseAccess ?? false,
     responseRestriction: form.settings.responseRestriction,
   };
   const update = normalizeUpdateFormInput(input, currentSettings);

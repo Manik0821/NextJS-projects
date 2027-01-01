@@ -23,11 +23,19 @@ export default function FormsList({ initialUsername }: FormsListProps) {
       <div className="max-w-6xl mx-auto">
         <header className="mb-8">
           <div className="flex items-center justify-between mb-4">
-            <div>
-              <h1 className="text-2xl font-bold text-slate-900">
-                Existing forms
-              </h1>
-              <p className="text-slate-500">Manage drafts, published links, and responses.</p>
+            <div className="flex items-center gap-4">
+              <a
+                href="/"
+                className="inline-flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 text-slate-700 text-sm font-semibold rounded-lg hover:bg-slate-50 transition-colors"
+              >
+                <span>←</span> Home
+              </a>
+              <div>
+                <h1 className="text-2xl font-bold text-slate-900">
+                  Existing forms
+                </h1>
+                <p className="text-slate-500">Manage drafts, published links, and responses.</p>
+              </div>
             </div>
             <a
               href={`/forms/new?username=${encodeURIComponent(username)}`}

@@ -17,10 +17,27 @@ export default function ResponsesViewer({
     answerFor,
   } = useResponsesViewer(formId, initialUsername);
 
+  const backToEditorUrl = `/forms/${formId}/edit?username=${encodeURIComponent(initialUsername)}`;
+  const backToFormsUrl = `/forms?username=${encodeURIComponent(initialUsername)}`;
+
   if (error) {
     return (
       <main className="min-h-screen bg-slate-50 p-4 md:p-8 flex items-center justify-center">
         <div className="text-center">
+          <div className="mb-4 flex justify-center gap-3">
+            <a
+              href={backToEditorUrl}
+              className="inline-flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 text-slate-700 text-sm font-semibold rounded-lg hover:bg-slate-50 transition-colors"
+            >
+              <span>←</span> Back to editor
+            </a>
+            <a
+              href={backToFormsUrl}
+              className="inline-flex items-center gap-2 px-4 py-2 bg-slate-800 text-white text-sm font-semibold rounded-lg hover:bg-slate-900 transition-colors"
+            >
+              <span>←</span> All forms
+            </a>
+          </div>
           <p className="text-red-600">{error}</p>
         </div>
       </main>
@@ -30,6 +47,20 @@ export default function ResponsesViewer({
     return (
       <main className="min-h-screen bg-slate-50 p-4 md:p-8 flex items-center justify-center">
         <div className="text-center">
+          <div className="mb-4 flex justify-center gap-3">
+            <a
+              href={backToEditorUrl}
+              className="inline-flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 text-slate-700 text-sm font-semibold rounded-lg hover:bg-slate-50 transition-colors"
+            >
+              <span>←</span> Back to editor
+            </a>
+            <a
+              href={backToFormsUrl}
+              className="inline-flex items-center gap-2 px-4 py-2 bg-slate-800 text-white text-sm font-semibold rounded-lg hover:bg-slate-900 transition-colors"
+            >
+              <span>←</span> All forms
+            </a>
+          </div>
           <p className="text-slate-500 animate-pulse">Loading responses…</p>
         </div>
       </main>
@@ -49,12 +80,20 @@ export default function ResponsesViewer({
                 {data.responses.length} submitted responses
               </p>
             </div>
-            <a
-              href={`/forms/${formId}/edit?username=${encodeURIComponent(initialUsername)}`}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-slate-800 text-white text-sm font-semibold rounded-lg hover:bg-slate-900 transition-colors"
-            >
-              <span>←</span> Back to editor
-            </a>
+            <div className="flex items-center gap-3">
+              <a
+                href={`/forms/${formId}/edit?username=${encodeURIComponent(initialUsername)}`}
+                className="inline-flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 text-slate-700 text-sm font-semibold rounded-lg hover:bg-slate-50 transition-colors"
+              >
+                <span>←</span> Back to editor
+              </a>
+              <a
+                href={`/forms?username=${encodeURIComponent(initialUsername)}`}
+                className="inline-flex items-center gap-2 px-4 py-2 bg-slate-800 text-white text-sm font-semibold rounded-lg hover:bg-slate-900 transition-colors"
+              >
+                <span>←</span> All forms
+              </a>
+            </div>
           </div>
         </header>
 

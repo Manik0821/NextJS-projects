@@ -19,6 +19,7 @@ export async function submitResponse(
   const form = await getPublishedForm(formId);
   const settings = {
     collectEmail: form.settings.collectEmail,
+    preventAIResponseAccess: form.settings.preventAIResponseAccess ?? false,
     responseRestriction: form.settings.responseRestriction,
   };
   const normalized = normalizeSubmission(input, settings, form.questions);
@@ -50,7 +51,11 @@ export async function submitResponse(
   }
 }
 
-export async function listResponses(formId: string, createdBy: string) {
+export async function listResponses(
+  formId: string,
+  createdBy: string,
+  options: { requestedByAI?: boolean } = {}
+) {
   await connectToDatabase();
 
   if (!isValidObjectId(formId)) {
@@ -60,6 +65,14 @@ export async function listResponses(formId: string, createdBy: string) {
   const form = await findOwnedFormLean(formId, usernameKey(createdBy));
   if (!form) {
     throw new AppError("Form not found.", 404, "FORM_NOT_FOUND");
+  }
+
+  if (options.requestedByAI && form.settings?.preventAIResponseAccess) {
+    throw new AppError(
+      "AI access to this form's response data is disabled.",
+      403,
+      "AI_RESPONSE_ACCESS_DISABLED"
+    );
   }
 
   const responses = await listResponsesByForm(formId);

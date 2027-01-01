@@ -158,10 +158,32 @@ export async function callAI(params: AIRequestParams): Promise<AIResponse> {
     const message = choice?.message as
       | { content?: string; reasoning_content?: string }
       | undefined;
-    const text =
-      message?.content?.trim() ||
-      message?.reasoning_content?.trim() ||
-      "";
+    
+    // Prefer actual content over reasoning content
+    // Reasoning content is the model's internal chain-of-thought, not the final answer
+    let text = message?.content?.trim() || "";
+    
+    // If no content but has reasoning, log it for debugging but don't return it
+    if (!text && message?.reasoning_content) {
+      console.debug("Model returned reasoning only (no final answer):", message.reasoning_content.substring(0, 200));
+    }
+    
+    // Strip out reasoning/thinking patterns from the content
+    // Nemotron models sometimes include reasoning in the content field
+    text = stripReasoningContent(text);
+    
+    // If still no text, provide a fallback
+    if (!text) {
+      return {
+        text: "I apologize, but I didn't generate a proper response. Please try again.",
+        model,
+        usage: {
+          promptTokens: completion.usage?.prompt_tokens,
+          completionTokens: completion.usage?.completion_tokens,
+          totalTokens: completion.usage?.total_tokens,
+        },
+      };
+    }
 
     if (generation) {
       generation.end({
@@ -230,4 +252,39 @@ export async function messagesAI(
     messages,
     ...overrides,
   });
+}
+
+/**
+ * Strips reasoning/thinking content from model output.
+ * Nemotron and similar models sometimes include chain-of-thought in the content field.
+ */
+function stripReasoningContent(text: string): string {
+  // Remove common reasoning patterns
+  const patterns = [
+    // "Here's my thinking..." or "Let me think..." patterns
+    /^(?:Here's my (?:thinking|reasoning|analysis):|Let me (?:think|reason|analyze):|Thinking:|Reasoning:|Analysis:)\s*/i,
+    // Step-by-step reasoning
+    /^(?:Step \d+:|First,|Second,|Third,|Finally,)\s*/i,
+    // "The user is asking..." patterns
+    /^(?:The user (?:is asking|wants|asked)|User (?:wants|asks|is asking))\s*/i,
+    // "I need to..." patterns
+    /^(?:I (?:need to|should|will|must|have to))\s*/i,
+    // "Based on..." patterns at start
+    /^(?:Based on|Given|Considering)\s+/i,
+    // XML-style thinking tags
+    /<thinking>[\s\S]*?<\/thinking>/gi,
+    /<reasoning>[\s\S]*?<\/reasoning>/gi,
+    // Markdown code fences that might contain reasoning
+    /```(?:reasoning|thinking|analysis)[\s\S]*?```/gi,
+  ];
+
+  let cleaned = text;
+  for (const pattern of patterns) {
+    cleaned = cleaned.replace(pattern, "");
+  }
+
+  // Clean up extra whitespace
+  cleaned = cleaned.replace(/^\s+|\s+$/g, "").replace(/\n{3,}/g, "\n\n");
+
+  return cleaned;
 }

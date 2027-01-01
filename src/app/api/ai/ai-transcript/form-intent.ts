@@ -14,7 +14,7 @@ const FORM_KEYWORDS = [
   "duplicate",
 ];
 
-export function getFormIntent(message: string): FormIntent {
+export function getFormIntent(message: string, hasRecentFormContext = false): FormIntent {
   const normalized = message.toLowerCase().trim();
   const formIdMatch = message.match(/\b([a-f\d]{24})\b/i);
   const formId = formIdMatch?.[1];
@@ -23,11 +23,35 @@ export function getFormIntent(message: string): FormIntent {
     message.match(/\bfor\s+(default|[a-z][a-z0-9_-]*)\s*$/i);
   const createdBy = forUserMatch?.[1] ?? "default";
 
+  const namedFormLookup = message.match(
+    /^(?:please\s+)?(?:show|open|get|fetch)\s+(?:me\s+)?(?:the\s+)?(.+?)\s+form(?:\s+details?)?[?.!]*$/i
+  ) ?? message.match(
+    /^(?:please\s+)?(?:give\s+me\s+details\s+about|details?\s+(?:about|for)|tell\s+me\s+about)\s+(?:the\s+)?(.+?)\s+form[?.!]*$/i
+  );
+
+  if (namedFormLookup) {
+    return {
+      isForm: true,
+      tool: "form_list",
+      arguments: { createdBy, searchTitle: namedFormLookup[1].trim() },
+    };
+  }
+
+  if (
+    hasRecentFormContext &&
+    /^(?:list|show|display)\s+(?:them|those)(?:\s+(?:all|down))?[?.!]*$/i.test(normalized)
+  ) {
+    return { isForm: true, tool: "form_list", arguments: { createdBy } };
+  }
+
   if (!FORM_KEYWORDS.some((keyword) => normalized.includes(keyword))) {
     return { isForm: false };
   }
 
-  if (normalized.includes("list") || normalized.includes("show") || normalized.includes("my forms")) {
+  if (
+    /\b(?:list|show|display)\b/.test(normalized) &&
+    /\b(?:all|every|existing|available|my)\s+forms?\b|\bforms?\b/.test(normalized)
+  ) {
     return { isForm: true, tool: "form_list", arguments: { createdBy } };
   }
 

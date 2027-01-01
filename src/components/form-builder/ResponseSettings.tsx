@@ -43,6 +43,7 @@ export default function ResponseSettings({
               checked={settings.responseRestriction === "allow_multiple"}
               onChange={(event) =>
                 onChange({
+                  ...settings,
                   collectEmail: event.target.checked ? settings.collectEmail : true,
                   responseRestriction: event.target.checked
                     ? "allow_multiple"
@@ -53,6 +54,28 @@ export default function ResponseSettings({
             />
             <span className="text-sm font-medium text-slate-700">
               Allow repeated responses from the same email
+            </span>
+          </label>
+
+          <label className="flex items-start gap-3 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={settings.preventAIResponseAccess}
+              onChange={(event) =>
+                onChange({
+                  ...settings,
+                  preventAIResponseAccess: event.target.checked,
+                })
+              }
+              className="mt-0.5 w-4 h-4 text-indigo-600 border-slate-300 focus:ring-indigo-500 rounded"
+            />
+            <span>
+              <span className="block text-sm font-medium text-slate-700">
+                Prevent AI from accessing response data
+              </span>
+              <span className="block text-xs text-slate-500 mt-1">
+                When enabled, the AI assistant cannot retrieve submitted answers for this form in chat.
+              </span>
             </span>
           </label>
 

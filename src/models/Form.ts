@@ -32,6 +32,7 @@ const questionSchema = new Schema(
 const settingsSchema = new Schema(
   {
     collectEmail: { type: Boolean, default: true },
+    preventAIResponseAccess: { type: Boolean, default: false },
     responseRestriction: {
       type: String,
       enum: ["allow_multiple", "one_per_email"],
@@ -59,6 +60,7 @@ const formSchema = new Schema(
       type: settingsSchema,
       default: () => ({
         collectEmail: true,
+        preventAIResponseAccess: false,
         responseRestriction: "allow_multiple",
       }),
     },

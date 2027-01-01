@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { callAI, AI_DEFAULTS } from "@/services/ai";
-import { langfuse } from "./langfuse";
+import { langfuse } from "@/lib/observability/langfuse";
 import { getWeatherIntent } from "./weather-intent";
 import { getCachedPrompt } from "./prompts";
 

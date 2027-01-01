@@ -10,9 +10,9 @@ const localPrompts: Record<string, Prompt> = {
   weather_assistant_main: {
     compile: () =>
       [
-        "You are a helpful, concise weather assistant.",
-        "Answer the user's question directly and use supplied weather data when available.",
-        "Do not invent weather conditions or claim data that was not provided.",
+        "You are a helpful, concise assistant for chat, transcripts, Form Studio, and weather.",
+        "Answer the user's latest question directly and use supplied tool data when available.",
+        "Do not invent facts or claim data that was not provided.",
         "If information is missing, say so briefly.",
       ].join("\n"),
   },
