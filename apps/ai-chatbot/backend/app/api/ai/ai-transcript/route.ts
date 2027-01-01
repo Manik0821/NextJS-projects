@@ -3,6 +3,8 @@
 import { NextResponse } from "next/server";
 import { callAI, AI_DEFAULTS } from "@ai-chatbot/backend/services/ai";
 import { getWeatherIntent } from "./weather-intent";
+import { getFormIntent } from "./form-intent";
+import { callMCPTool } from "./mcp-client";
 import { langfuse } from "./langfuse";
 import { getCachedPrompt } from "./prompts";
 
@@ -47,11 +49,19 @@ export async function POST(request: Request) {
       .find((msg) => msg.role === "user");
 
     if (latestUserMessage) {
-      // Pass trace instance along
-      const { isWeather, city } = await getWeatherIntent(
-        latestUserMessage.content,
-        trace
-      );
+      // Check weather intent first (resilient to Langfuse failures)
+      let isWeather = false;
+      let city = "";
+      try {
+        const weatherResult = await getWeatherIntent(
+          latestUserMessage.content,
+          trace
+        );
+        isWeather = weatherResult.isWeather;
+        city = weatherResult.city;
+      } catch (weatherIntentError) {
+        console.warn("Weather intent classification failed:", weatherIntentError);
+      }
 
       if (isWeather && city) {
         try {
@@ -87,19 +97,67 @@ export async function POST(request: Request) {
           console.error("Weather API Error:", weatherError);
         }
       }
+
+      // Check form intent and execute MCP tool if matched (resilient to Langfuse failures)
+      let formIntent: { isForm: boolean; tool?: string; arguments?: Record<string, any> } = { isForm: false };
+      try {
+        formIntent = await getFormIntent(latestUserMessage.content, trace);
+      } catch (formIntentError) {
+        console.warn("Form intent classification failed:", formIntentError);
+      }
+
+      if (formIntent.isForm && formIntent.tool && formIntent.arguments) {
+        try {
+          const baseUrl =
+            process.env.NEXT_PUBLIC_BASE_URL ??
+            "http://localhost:3000";
+
+          const mcpResult = await callMCPTool(
+            baseUrl,
+            formIntent.tool,
+            formIntent.arguments
+          );
+
+          fullMessages.push({
+            role: "system",
+            content: `Form Studio MCP result: ${JSON.stringify(mcpResult)}`,
+          });
+        } catch (formError) {
+          console.error("Form Studio MCP Error:", formError);
+          const message =
+            formError instanceof Error ? formError.message : String(formError);
+          fullMessages.push({
+            role: "system",
+            content: `Form Studio MCP error: ${message}`,
+          });
+        }
+      }
     }
 
-    // Add conversation history after weather context
+    // Add conversation history after context
     fullMessages.push(...history);
 
-    const result = await callAI({
-      messages: fullMessages,
-      model: AI_DEFAULTS.model,
-      temperature: 0.3,
-      maxTokens: 1024,
-      traceName: "ai-transcript-endpoint",
-      generationName: "final-response-generation",
-    });
+    let result;
+    try {
+      result = await callAI({
+        messages: fullMessages,
+        model: AI_DEFAULTS.model,
+        temperature: 0.3,
+        maxTokens: 1024,
+        traceName: "ai-transcript-endpoint",
+        generationName: "final-response-generation",
+      });
+    } catch (aiError: any) {
+      console.error("Final AI call failed:", aiError);
+      trace.update({ output: { error: aiError.message } });
+      return NextResponse.json(
+        {
+          error: "Failed to generate AI response",
+          details: aiError.message,
+        },
+        { status: 500 }
+      );
+    }
 
     trace.update({ output: result.text });
 

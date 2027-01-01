@@ -17,9 +17,12 @@ export interface UseFormsListReturn {
 }
 
 export function useFormsList(initialUsername: string): UseFormsListReturn {
-  const [username, setUsername] = useState(() =>
-    initialUsername || localStorage.getItem("form-studio-username") || ""
-  );
+  const [username, setUsername] = useState(() => {
+    if (typeof window === "undefined") {
+      return initialUsername || "";
+    }
+    return initialUsername || localStorage.getItem("form-studio-username") || "";
+  });
   const [forms, setForms] = useState<FormRecord[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");

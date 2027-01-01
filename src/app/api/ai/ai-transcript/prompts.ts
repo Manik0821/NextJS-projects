@@ -57,11 +57,10 @@ export async function getCachedPrompt(name: string): Promise<Prompt> {
     return cached;
   }
 
-  if (!langfusePromptClient) {
-    throw new Error("Langfuse prompt client is not initialized");
-  }
-
   try {
+    if (!langfusePromptClient) {
+      throw new Error("Langfuse prompt client is not initialized");
+    }
     if (!process.env.LANGFUSE_PUBLIC_KEY || !process.env.LANGFUSE_SECRET_KEY) {
       throw new Error("Langfuse public or secret key is not configured");
     }

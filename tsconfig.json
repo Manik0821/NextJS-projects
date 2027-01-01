@@ -35,9 +35,6 @@
       "@movie/*": [
         "./apps/movie/*"
       ],
-      "@form-studio/*": [
-        "./apps/form-studio/*"
-      ],
       "@game/*": [
         "./apps/game/*"
       ],

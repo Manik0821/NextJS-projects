@@ -9,7 +9,7 @@ import { langfuse } from "@ai-chatbot/backend/lib/langfuse";
 export const AI_DEFAULTS = {
   model: MODELS.NEMOTRON_LIGHTNING,
   temperature: 0.3,
-  maxTokens: 1024,
+  maxTokens: 2048,
   effort: "medium" as const,
 } as const;
 
@@ -131,12 +131,30 @@ export async function callAI(params: AIRequestParams): Promise<AIResponse> {
   }
 
   try {
-    const completion = await openai.chat.completions.create({
-      model,
-      temperature,
-      max_tokens: maxTokens,
-      messages: finalMessages,
+    // Use fetch directly to avoid OpenAI client compatibility issues with NVIDIA API
+    const baseUrl = process.env.NVIDIA_BASE_URL ?? "https://integrate.api.nvidia.com/v1";
+    const apiKey = process.env.NVIDIA_API_KEY1;
+    
+    const response = await fetch(`${baseUrl}/chat/completions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model,
+        temperature,
+        max_tokens: maxTokens,
+        messages: finalMessages,
+      }),
     });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw new Error(`NVIDIA API error: ${response.status} ${errorText}`);
+    }
+
+    const completion = await response.json();
 
     const text = completion.choices?.[0]?.message?.content?.trim() ?? "";
 

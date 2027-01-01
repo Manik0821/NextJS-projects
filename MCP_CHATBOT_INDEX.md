@@ -40,9 +40,21 @@ This index provides the AI chatbot with quick links and references to all applic
 ### Form Studio Tools
 | Tool | Endpoint | Purpose | Keywords |
 |------|----------|---------|----------|
+| `form_list` | `GET /api/forms?createdBy=<USERNAME>` | List forms by creator | "form", "list forms", "my forms" |
 | `form_create` | `POST /api/forms` | Create new form | "form", "create", "new form" |
-| `form_edit` | `POST /api/forms/[id]` | Edit form | "edit", "update form" |
-| `form_publish` | `POST /api/forms/[id]/publish` | Publish form | "publish", "make public" |
+| `form_get` | `GET /api/forms/[id]?createdBy=<USERNAME>` | Get form details | "form", "get form", "view form" |
+| `form_update` | `PATCH /api/forms/[id]` | Update form | "edit", "update form" |
+| `form_delete` | `DELETE /api/forms/[id]?createdBy=<USERNAME>` | Delete form | "delete form", "remove form" |
+| `question_add` | `POST /api/forms/[id]/questions` | Add question to form | "add question", "new question" |
+| `question_update` | `PATCH /api/forms/[id]/questions/[questionIndex]` | Update question | "edit question", "update question" |
+| `question_delete` | `DELETE /api/forms/[id]/questions/[questionIndex]?createdBy=<USERNAME>` | Delete question | "delete question", "remove question" |
+| `question_reorder` | `POST /api/forms/[id]/questions/reorder` | Reorder questions | "reorder questions", "move question" |
+| `form_clone` | `POST /api/forms/[id]/clone` | Clone form | "clone form", "duplicate form" |
+| `form_publish` | `PATCH /api/forms/[id]` with `{status: "published"}` | Publish form | "publish", "make public" |
+| `form_responses` | `GET /api/forms/[id]/responses?createdBy=<USERNAME>` | List form responses | "responses", "view responses" |
+| `form_public_get` | `GET /api/public/forms/[id]` | Get published form | "public form", "view public form" |
+| `form_response_submit` | `POST /api/public/forms/[id]/responses` | Submit response | "submit response", "fill form" |
+| `ai_form_command` | `POST /api/ai/forms` | Execute AI form command | "ai form", "generate form", "ai create form" |
 
 ### Movie Tools
 | Tool | Endpoint | Purpose | Keywords |
@@ -99,7 +111,7 @@ User says: "Schedule a task for [DATE] about [TOPIC]"
 ```
 User says: "Create a form for [PURPOSE]"
 1. Match: `form_create` (keywords: form, create, new form)
-2. Execute: POST /api/forms with {title, description, questions}
+2. Execute: POST /api/forms with {title, description, questions, createdBy}
 3. Return: Form creation confirmation
 ```
 
@@ -160,16 +172,27 @@ User says: "Create a form for [PURPOSE]"
 | 3 | `get_weather_historical` | GET | `/api/weather/historical` | `name` (city) |
 | 4 | `ai_generate_summary` | POST | `/api/ai/ai-generate` | `systemPrompt`, `variables` |
 | 5 | `ai_transcript_process` | POST | `/api/ai/ai-transcript` | `history` array |
-| 6 | `form_create` | POST | `/api/forms` | form data (title, description, questions) |
-| 7 | `form_edit` | POST | `/api/forms/[id]` | form id + updates |
-| 8 | `form_publish` | POST | `/api/forms/[id]/publish` | form id |
-| 9 | `movie_search` | GET | `/api/movie/search` | `q` (query) |
-| 10 | `movie_popular` | GET | `/api/movie/popular` | — |
-| 11 | `movie_details` | GET | `/api/movie/details` | `id` (movie id) |
-| 12 | `task_create` | POST | `/api/scheduler/tasks` | task data (title, date, description) |
-| 13 | `task_get` | GET | `/api/scheduler/tasks/[id]` | task id |
-| 14 | `task_update` | PUT | `/api/scheduler/tasks/[id]` | task id + updates |
-| 15 | `form_responses` | GET | `/api/forms/[id]/responses` | form id |
+| 6 | `form_list` | GET | `/api/forms` | `createdBy` |
+| 7 | `form_create` | POST | `/api/forms` | form data (title, description, questions, createdBy) |
+| 8 | `form_get` | GET | `/api/forms/[id]` | `createdBy` |
+| 9 | `form_update` | PATCH | `/api/forms/[id]` | form id + updates |
+| 10 | `form_delete` | DELETE | `/api/forms/[id]` | `createdBy` |
+| 11 | `question_add` | POST | `/api/forms/[id]/questions` | form id + question data |
+| 12 | `question_update` | PATCH | `/api/forms/[id]/questions/[questionIndex]` | form id + question index + question data |
+| 13 | `question_delete` | DELETE | `/api/forms/[id]/questions/[questionIndex]` | `createdBy` |
+| 14 | `question_reorder` | POST | `/api/forms/[id]/questions/reorder` | form id + questions array |
+| 15 | `form_clone` | POST | `/api/forms/[id]/clone` | form id + createdBy |
+| 16 | `form_publish` | PATCH | `/api/forms/[id]` | `{status: "published"}` |
+| 17 | `form_responses` | GET | `/api/forms/[id]/responses` | `createdBy` |
+| 18 | `form_public_get` | GET | `/api/public/forms/[id]` | form id |
+| 19 | `form_response_submit` | POST | `/api/public/forms/[id]/responses` | form id + answers |
+| 20 | `ai_form_command` | POST | `/api/ai/forms` | AI form command |
+| 21 | `movie_search` | GET | `/api/movie/search` | `q` (query) |
+| 22 | `movie_popular` | GET | `/api/movie/popular` | — |
+| 23 | `movie_details` | GET | `/api/movie/details` | `id` (movie id) |
+| 24 | `task_create` | POST | `/api/scheduler/tasks` | task data (title, date, description) |
+| 25 | `task_get` | GET | `/api/scheduler/tasks/[id]` | task id |
+| 26 | `task_update` | PUT | `/api/scheduler/tasks/[id]` | task id + updates |
 
 ---
 

@@ -196,99 +196,93 @@ AI Summary component for dashboard:
 
 ### 2.1 Form Builder API
 
-#### `apps/form-studio/backend/app/api/forms/route.ts`
-Form creation and listing endpoint.
+All Form Studio APIs live under `src/app/api/forms/` and are served at `/api/forms/*`.
 
-#### `apps/form-studio/backend/app/api/forms/[id]/route.ts`
-Form retrieval, updating, and publishing.
+| Endpoint | Method | Purpose | Auth |
+|----------|--------|---------|------|
+| `/api/forms` | `GET` | List forms by creator (`createdBy` query param) | Owner |
+| `/api/forms` | `POST` | Create a new form | Owner |
+| `/api/forms/[id]` | `GET` | Get an owned form by ID | Owner |
+| `/api/forms/[id]` | `PATCH` | Update form (title, description, status, settings, questions) | Owner |
+| `/api/forms/[id]` | `DELETE` | Delete a form and all its responses | Owner |
+| `/api/forms/[id]/questions` | `POST` | Add a question to a form | Owner |
+| `/api/forms/[id]/questions/[questionIndex]` | `PATCH` | Update a single question by index | Owner |
+| `/api/forms/[id]/questions/[questionIndex]` | `DELETE` | Delete a single question by index | Owner |
+| `/api/forms/[id]/questions/reorder` | `POST` | Reorder all questions in a form | Owner |
+| `/api/forms/[id]/clone` | `POST` | Clone a form as a new draft | Owner |
+| `/api/forms/[id]/responses` | `GET` | List responses for an owned form | Owner |
+| `/api/public/forms/[id]` | `GET` | Get a published form (public access) | Public |
+| `/api/public/forms/[id]/responses` | `POST` | Submit a response to a published form | Public |
+| `/api/ai/forms` | `POST` | Execute AI form command (create/add/update/publish) | Owner |
 
-#### `apps/form-studio/backend/app/api/forms/[id]/questions/route.ts`
-Question management within a form.
+#### Source files
 
-#### `apps/form-studio/backend/app/api/forms/[id]/responses/route.ts`
-Form response management.
-
-#### `apps/form-studio/backend/app/api/public/forms/[id]/route.ts`
-Public form access.
-
-#### `apps/form-studio/backend/app/api/public/forms/[id]/responses/route.ts`
-Public form response submission.
-
-#### `apps/form-studio/backend/lib/client-api.ts`
-Shared request helper (newly added):
-```typescript
-export async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, { ...init, headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) } });
-  const payload = (await response.json()) as ApiResponse<T>;
-  if (!payload.success) throw new Error(payload.message);
-  return payload.data;
-}
-```
-
-#### `apps/form-studio/backend/types/api.ts`
-Type definitions:
-```typescript
-export interface ApiSuccess<T> { success: true; data: T; message?: string }
-export interface ApiFailure { success: false; message: string; code?: string }
-export type ApiResponse<T> = ApiSuccess<T> | ApiFailure
-```
-
-#### `apps/form-studio/backend/services/ai-form.service.ts`
-AI form generation service.
-
-#### `apps/form-studio/backend/services/form.service.ts`
-Core form service layer.
-
-#### `apps/form-studio/backend/services/response.service.ts`
-Response service layer.
-
-#### `apps/form-studio/backend/repositories/form.repository.ts`
-Form data repository.
-
-#### `apps/form-studio/backend/repositories/response.repository.ts`
-Response data repository.
-
-#### `apps/form-studio/backend/models/Form.ts` / `FormResponse.ts`
-Mongoose models for forms and responses.
-
-#### `apps/form-studio/backend/validation/form.validation.ts` / `response.validation.ts`
-Validation schemas using Joi or similar.
-
----
+- `src/app/api/forms/route.ts` — Create and list forms
+- `src/app/api/forms/[id]/route.ts` — Get, update, delete form
+- `src/app/api/forms/[id]/questions/route.ts` — Add question
+- `src/app/api/forms/[id]/questions/[questionIndex]/route.ts` — Update/delete single question
+- `src/app/api/forms/[id]/questions/reorder/route.ts` — Reorder questions
+- `src/app/api/forms/[id]/clone/route.ts` — Clone form
+- `src/app/api/forms/[id]/responses/route.ts` — List responses
+- `src/app/api/public/forms/[id]/route.ts` — Get published form
+- `src/app/api/public/forms/[id]/responses/route.ts` — Submit response
+- `src/app/api/ai/forms/route.ts` — AI form commands
+- `src/services/form.service.ts` — Core form service layer
+- `src/services/response.service.ts` — Response service layer
+- `src/services/ai-form.service.ts` — AI form generation service
+- `src/repositories/form.repository.ts` — Form data repository
+- `src/repositories/response.repository.ts` — Response data repository
+- `src/models/Form.ts` / `src/models/FormResponse.ts` — Mongoose models
+- `src/validation/form.validation.ts` / `src/validation/response.validation.ts` — Validation schemas
+- `src/types/form.ts` — FormRecord, FormQuestion, FormSettings types
+- `src/types/ai.ts` — AI form command types
+- `src/lib/http.ts` — Route error/success helpers
+- `src/lib/client-api.ts` — Shared fetch helper
 
 ### 2.2 Form Studio Frontend
 
-#### Component structure:
-- `apps/form-studio/frontend/components/form-builder/` - Form editing interface
-- `apps/form-studio/frontend/components/forms/` - Form display components
-  - `FormsList.tsx` - List user's forms
-  - `PublicForm.tsx` - View public forms
-  - `AiFormPanel.tsx` - AI-assisted form generation
-  - `EditFormLoader.tsx` - Load existing forms for editing
-  - `QuestionEditor.tsx` - Individual question editing
-  - `ResponseSettings.tsx` - Response configuration
-  - `FormsList.tsx` - List forms
-  - `PublicForm.tsx` - View public forms
+All Form Studio frontend code lives under `src/app/forms/` and `src/components/form-builder/` / `src/components/forms/`.
 
-#### Key types:
-- `apps/form-studio/backend/types/form.ts` - FormRecord, FormQuestion types
-- `apps/form-studio/backend/types/api.ts` - ApiResponse, ApiSuccess, ApiFailure
-- `apps/form-studio/backend/types/form.ts` - Form settings, question types
+| Route | Page | Purpose |
+|-------|------|---------|
+| `/forms` | `src/app/forms/page.tsx` | List existing forms |
+| `/forms/new` | `src/app/forms/new/page.tsx` | Create a new form |
+| `/forms/[id]/edit` | `src/app/forms/[id]/edit/page.tsx` | Edit an existing form |
+| `/forms/[id]/responses` | `src/app/forms/[id]/responses/page.tsx` | View form responses |
+| `/form/[id]` | `src/app/form/[id]/page.tsx` | View a published form |
 
----
+#### Component structure
+
+- `src/components/form-builder/FormBuilder.tsx` — Form creation/editing UI
+- `src/components/form-builder/QuestionEditor.tsx` — Individual question editor
+- `src/components/form-builder/ResponseSettings.tsx` — Response configuration
+- `src/components/form-builder/AiFormPanel.tsx` — AI-assisted form generation panel
+- `src/components/form-builder/EditFormLoader.tsx` — Load existing forms for editing
+- `src/components/forms/FormsList.tsx` — List user's forms
+- `src/components/forms/PublicForm.tsx` — View public forms
+- `src/components/forms/ResponsesViewer.tsx` — View form responses
+- `src/components/form-builder/hooks/useFormState.ts` — Form state management hook
+- `src/components/forms/hooks/useFormsList.ts` — Forms list hook
+- `src/components/forms/hooks/useResponsesViewer.ts` — Responses viewer hook
+
+#### Key types
+
+- `src/types/form.ts` — FormRecord, FormQuestion, FormSettings types
+- `src/types/ai.ts` — AI form command types
 
 ### 2.3 Form Studio AI Integration
 
-#### `apps/form-studio/backend/services/ai-form.service.ts`
-AI form generation service that:
-- Takes a prompt and generates a form structure
-- Uses Langfuse for prompt management
-- Returns structured form data
+- `src/services/ai-form.service.ts` — AI form generation service
+- `src/types/ai.ts` — AI-related type definitions
+- `src/app/api/ai/forms/route.ts` — AI form command endpoint
 
-#### `apps/form-studio/backend/types/ai.ts`
-AI-related type definitions.
+Supported AI commands:
+- `create_form` — Create a complete form with questions from a prompt
+- `add_question` — Add one question to an existing form
+- `update_form` — Update form metadata, settings, or questions
+- `publish_form` — Publish a draft form
 
----
+Environment variables required for AI form generation: `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL`.
 
 ## 3. Movie Application
 
@@ -488,10 +482,21 @@ This section provides an index of all MCP-compatible tools that the AI chatbot c
 4. `ai_transcript_process` - POST `/api/ai/ai-transcript` with `{history}`
 
 ### Form Studio Tools
-5. `form_create` - POST `/api/form-studio/forms`
-6. `form_edit` - POST `/api/form-studio/forms/[id]`
-7. `form_publish` - POST `/api/form-studio/forms/[id]/publish`
-8. `form_responses` - GET `/api/form-studio/forms/[id]/responses`
+5. `form_list` - GET `/api/forms?createdBy=<USERNAME>`
+6. `form_create` - POST `/api/forms`
+7. `form_get` - GET `/api/forms/[id]?createdBy=<USERNAME>`
+8. `form_update` - PATCH `/api/forms/[id]`
+9. `form_delete` - DELETE `/api/forms/[id]?createdBy=<USERNAME>`
+10. `question_add` - POST `/api/forms/[id]/questions`
+11. `question_update` - PATCH `/api/forms/[id]/questions/[questionIndex]`
+12. `question_delete` - DELETE `/api/forms/[id]/questions/[questionIndex]?createdBy=<USERNAME>`
+13. `question_reorder` - POST `/api/forms/[id]/questions/reorder`
+14. `form_clone` - POST `/api/forms/[id]/clone`
+15. `form_publish` - PATCH `/api/forms/[id]` with `{status: "published"}`
+16. `form_responses` - GET `/api/forms/[id]/responses?createdBy=<USERNAME>`
+17. `form_public_get` - GET `/api/public/forms/[id]`
+18. `form_response_submit` - POST `/api/public/forms/[id]/responses`
+19. `ai_form_command` - POST `/api/ai/forms`
 
 ### Movie Tools
 9. `movie_search` - GET `/api/movie/search?q=<query>`

@@ -6,6 +6,19 @@ import { getWeatherIntent } from "./weather-intent";
 import { langfuse } from "./langfuse";
 import { getCachedPrompt } from "./prompts";
 import { formatResponse } from "@/services/formatting";
+import { getFormIntent } from "./form-intent";
+import { callMCPTool } from "./mcp-client";
+
+type ChatHistoryItem = {
+  role?: "user" | "assistant";
+  sender?: "user" | "ai";
+  content?: unknown;
+  message?: unknown;
+};
+
+function normalizeHistory(history: unknown[]): ChatHistoryItem[] {
+  return history.filter(Boolean).map((item) => item as ChatHistoryItem);
+}
 
 export async function POST(request: Request) {
   // Start an overall Langfuse Trace for this HTTP Request
@@ -42,17 +55,38 @@ export async function POST(request: Request) {
       { role: "system", content: compiledAssistantPrompt },
     ];
 
-    // Latest user message
-    const latestUserMessage = [...history]
+    const normalizedHistory = normalizeHistory(history).map((item) => {
+      const role =
+        item.role ??
+        (item.sender === "ai" ? "assistant" : item.sender === "user" ? "user" : undefined);
+      const content =
+        typeof item.content === "string"
+          ? item.content
+          : typeof item.message === "string"
+            ? item.message
+            : "";
+      return role ? { role, content } : null;
+    }).filter((item): item is { role: "user" | "assistant"; content: string } => item !== null);
+
+    const latestUserMessage = [...normalizedHistory]
       .reverse()
       .find((msg) => msg.role === "user");
 
     if (latestUserMessage) {
-      // Pass trace instance along
-      const { isWeather, city } = await getWeatherIntent(
-        latestUserMessage.content,
-        trace
-      );
+      const formIntent = getFormIntent(latestUserMessage.content);
+
+      // Weather context is optional and must not block form/chat requests.
+      let isWeather = false;
+      let city = "";
+      if (!formIntent.isForm) {
+        try {
+          const weatherIntent = await getWeatherIntent(latestUserMessage.content, trace);
+          isWeather = Boolean(weatherIntent.isWeather);
+          city = weatherIntent.city ?? "";
+        } catch (weatherIntentError) {
+          console.warn("Weather intent unavailable:", weatherIntentError);
+        }
+      }
 
       if (isWeather && city) {
         try {
@@ -88,10 +122,32 @@ export async function POST(request: Request) {
           console.error("Weather API Error:", weatherError);
         }
       }
+
+      if (formIntent.isForm && formIntent.tool && formIntent.arguments) {
+        try {
+          const baseUrl = process.env.NEXT_PUBLIC_BASE_URL ?? "http://localhost:3000";
+          const mcpResult = await callMCPTool(
+            baseUrl,
+            formIntent.tool,
+            formIntent.arguments
+          );
+          fullMessages.push({
+            role: "system",
+            content: `Form Studio MCP result: ${JSON.stringify(mcpResult)}`,
+          });
+        } catch (formError) {
+          const message = formError instanceof Error ? formError.message : String(formError);
+          console.error("Form Studio MCP Error:", message);
+          fullMessages.push({
+            role: "system",
+            content: `Form Studio MCP error: ${message}`,
+          });
+        }
+      }
     }
 
     // Add conversation history after weather context
-    fullMessages.push(...history);
+    fullMessages.push(...normalizedHistory);
 
     const result = await callAI({
       messages: fullMessages,

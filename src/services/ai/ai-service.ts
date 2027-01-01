@@ -131,14 +131,37 @@ export async function callAI(params: AIRequestParams): Promise<AIResponse> {
   }
 
   try {
-    const completion = await openai.chat.completions.create({
-      model,
-      temperature,
-      max_tokens: maxTokens,
-      messages: finalMessages,
+    const baseUrl =
+      process.env.NVIDIA_BASE_URL ?? "https://integrate.api.nvidia.com/v1";
+    const apiKey = process.env.NVIDIA_API_KEY1;
+    const response = await fetch(`${baseUrl}/chat/completions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model,
+        temperature,
+        max_tokens: maxTokens,
+        messages: finalMessages,
+      }),
     });
 
-    const text = completion.choices?.[0]?.message?.content?.trim() ?? "";
+    if (!response.ok) {
+      const details = await response.text();
+      throw new Error(`NVIDIA API error ${response.status}: ${details}`);
+    }
+
+    const completion = await response.json();
+    const choice = completion.choices?.[0];
+    const message = choice?.message as
+      | { content?: string; reasoning_content?: string }
+      | undefined;
+    const text =
+      message?.content?.trim() ||
+      message?.reasoning_content?.trim() ||
+      "";
 
     if (generation) {
       generation.end({

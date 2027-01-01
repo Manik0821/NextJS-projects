@@ -132,3 +132,111 @@ export async function deleteForm(formId: string, createdBy: string) {
   await deleteResponsesByForm(formId);
   return { id: formId };
 }
+
+export async function updateQuestion(
+  formId: string,
+  createdBy: string,
+  questionIndex: number,
+  questionInput: QuestionInput
+) {
+  await connectToDatabase();
+  assertFormId(formId);
+
+  const form = await findOwnedFormDocument(formId, usernameKey(createdBy));
+  if (!form) {
+    throw new AppError("Form not found.", 404, "FORM_NOT_FOUND");
+  }
+
+  if (questionIndex < 0 || questionIndex >= form.questions.length) {
+    throw new AppError("Question index out of bounds.", 400, "INVALID_QUESTION_INDEX");
+  }
+
+  const question = normalizeQuestion(questionInput, questionIndex);
+  form.set(`questions.${questionIndex}`, question);
+  await form.save();
+
+  return { form, question };
+}
+
+export async function deleteQuestion(
+  formId: string,
+  createdBy: string,
+  questionIndex: number
+) {
+  await connectToDatabase();
+  assertFormId(formId);
+
+  const form = await findOwnedFormDocument(formId, usernameKey(createdBy));
+  if (!form) {
+    throw new AppError("Form not found.", 404, "FORM_NOT_FOUND");
+  }
+
+  if (questionIndex < 0 || questionIndex >= form.questions.length) {
+    throw new AppError("Question index out of bounds.", 400, "INVALID_QUESTION_INDEX");
+  }
+
+  form.questions.splice(questionIndex, 1);
+  
+  // Reorder remaining questions
+  form.questions.forEach((q, i) => {
+    q.order = i;
+  });
+
+  await form.save();
+
+  return { form };
+}
+
+export async function reorderQuestions(
+  formId: string,
+  createdBy: string,
+  questions: QuestionInput[]
+) {
+  await connectToDatabase();
+  assertFormId(formId);
+
+  const form = await findOwnedFormDocument(formId, usernameKey(createdBy));
+  if (!form) {
+    throw new AppError("Form not found.", 404, "FORM_NOT_FOUND");
+  }
+
+  const normalizedQuestions = questions.map((question, index) =>
+    normalizeQuestion(question, index)
+  );
+
+  form.set("questions", normalizedQuestions);
+  await form.save();
+
+  return { form };
+}
+
+export async function cloneForm(
+  formId: string,
+  createdBy: string,
+  newTitle?: string
+) {
+  await connectToDatabase();
+  assertFormId(formId);
+
+  const form = await findOwnedFormLean(formId, usernameKey(createdBy));
+  if (!form) {
+    throw new AppError("Form not found.", 404, "FORM_NOT_FOUND");
+  }
+
+  const clonedInput = {
+    title: newTitle ?? `${form.title} (Copy)`,
+    description: form.description,
+    createdBy,
+    sourceApp: form.sourceApp,
+    externalUserId: form.externalUserId,
+    status: "draft" as const,
+    settings: form.settings,
+    questions: form.questions.map((q, index) => ({
+      ...q,
+      id: undefined, // Will be regenerated
+      order: index,
+    })),
+  };
+
+  return createForm(clonedInput);
+}
